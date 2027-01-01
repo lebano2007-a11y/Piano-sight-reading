@@ -64,3 +64,22 @@ export function buildWrongNoteMessage(
   const keyHint = isForgottenKeySignature(playedNote, expectedNote, keySignature) ? ' — chú ý hóa biểu!' : '';
   return `Vừa bấm: ${playedName} — cần ${expectedName} (${direction} ${unit}${keyHint})`;
 }
+
+/**
+ * Builds a concise Vietnamese chord feedback message in Wait Mode,
+ * e.g. "Thiếu G3", "Dư F3", or "Thiếu G3 · Dư F3".
+ */
+export function buildChordMismatchMessage(
+  missing: readonly number[],
+  extra: readonly number[],
+  keySignature: KeySignature = 'C',
+): string {
+  const parts: string[] = [];
+  if (missing.length > 0) {
+    parts.push(`Thiếu ${missing.map((m) => midiToNoteName(m, keySignature)).join(', ')}`);
+  }
+  if (extra.length > 0) {
+    parts.push(`Dư ${extra.map((m) => midiToNoteName(m, keySignature)).join(', ')}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : 'Hợp âm chưa khớp — hãy bấm lại đều cả các nốt.';
+}

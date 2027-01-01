@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWrongNoteMessage } from './feedback';
+import { buildChordMismatchMessage, buildWrongNoteMessage } from './feedback';
 
 describe('buildWrongNoteMessage', () => {
   it('guides by white-key distance when both notes are white keys', () => {
@@ -29,5 +29,11 @@ describe('buildWrongNoteMessage', () => {
     expect(buildWrongNoteMessage([65], [66], 'G')).toBe(
       'Vừa bấm: F4 — cần F#4 (lên nửa cung — chú ý hóa biểu!)',
     );
+  });
+
+  it('builds clear missing/extra Vietnamese feedback for chords', () => {
+    expect(buildChordMismatchMessage([55], [])).toBe('Thiếu G3');
+    expect(buildChordMismatchMessage([], [53])).toBe('Dư F3');
+    expect(buildChordMismatchMessage([55], [53])).toBe('Thiếu G3 · Dư F3');
   });
 });

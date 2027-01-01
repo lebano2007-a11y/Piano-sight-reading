@@ -1,8 +1,8 @@
 // Music theory helpers: MIDI <-> note names / VexFlow keys, diatonic scales, landmarks.
 import type { KeySignature } from './types';
 
-/** Lowest and highest MIDI notes used by v1 exercises (C3..B5). */
-export const MIN_EXERCISE_MIDI = 48;
+/** Lowest and highest MIDI notes supported across v1 & v2 exercises (C2..B5). */
+export const MIN_EXERCISE_MIDI = 36;
 export const MAX_EXERCISE_MIDI = 83;
 
 /** The 5 landmark notes: C3, F3, C4, G4, C5. */
@@ -28,13 +28,13 @@ export function isLandmark(midi: number): boolean {
   return LANDMARK_MIDI.includes(midi);
 }
 
-/** All white keys from C3 (48) to B5 (83), ascending. */
+/** All white keys from C2 (36) to B5 (83), ascending. */
 export const WHITE_KEYS_MIDI: readonly number[] = Array.from(
   { length: MAX_EXERCISE_MIDI - MIN_EXERCISE_MIDI + 1 },
   (_, i) => MIN_EXERCISE_MIDI + i,
 ).filter(isWhiteKey);
 
-/** Diatonic scale MIDI notes in C3..B5 for each supported key signature. */
+/** Diatonic scale MIDI notes in C2..B5 for each supported key signature. */
 const SCALE_KEYS_BY_SIGNATURE: Readonly<Record<KeySignature, readonly number[]>> = {
   C: WHITE_KEYS_MIDI,
   // G major: F -> F# (+1 semitone)

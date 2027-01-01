@@ -1,5 +1,5 @@
-// Level configuration for v1 (Levels 1–6) + Level 7 (G major / F major key signatures).
-import type { LevelConfig } from './types';
+// Complete v2 Level configuration: Levels 1–11 (README_v2 §5, PLAN_v2 #1–#4).
+import type { IntervalMagnitude, LevelConfig } from './types';
 
 // MIDI shortcuts for readability.
 const C3 = 48;
@@ -17,17 +17,19 @@ const A4 = 69;
 const B4 = 71;
 const C5 = 72;
 
-/** Number of steps per exercise (4 measures of 4/4 quarter notes). */
+/** Default number of steps for v1 quarter-note 4/4 exercises. */
 export const STEPS_PER_EXERCISE = 16;
 export const BEATS_PER_MEASURE = 4;
-/** Number of upcoming notes visible after the current one. */
+/** Number of upcoming notes visible after the current one in Wait Mode. */
 export const LOOK_AHEAD = 3;
 
 /** Base weights per interval magnitude (renormalised after filtering). */
-export const MAGNITUDE_WEIGHTS: Readonly<Record<0 | 1 | 2, number>> = {
-  0: 0.1, // repeated note
-  1: 0.65, // second
-  2: 0.25, // third
+export const MAGNITUDE_WEIGHTS: Readonly<Record<IntervalMagnitude, number>> = {
+  0: 0.08, // repeated note
+  1: 0.42, // second
+  2: 0.24, // third
+  3: 0.16, // fourth (Level 11)
+  4: 0.1, // fifth (Level 11)
 };
 
 const TREBLE_FRAMES_ALL: readonly number[] = [C4, D4, E4, F4, G4, A4, B4, C5];
@@ -42,6 +44,8 @@ export const LEVELS: readonly LevelConfig[] = [
     clefLayout: 'grand_alternating',
     generation: 'landmark_jumps',
     keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
     allowedMagnitudes: [],
     frameStarts: { treble: [], bass: [] },
     landmarkPools: { treble: [C4, G4, C5], bass: [C3, F3, C4] },
@@ -56,6 +60,8 @@ export const LEVELS: readonly LevelConfig[] = [
     clefLayout: 'treble',
     generation: 'five_finger',
     keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
     allowedMagnitudes: [0, 1],
     frameStarts: { treble: [C4], bass: [] },
     landmarkPools: { treble: [], bass: [] },
@@ -70,6 +76,8 @@ export const LEVELS: readonly LevelConfig[] = [
     clefLayout: 'bass',
     generation: 'five_finger',
     keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
     allowedMagnitudes: [0, 1],
     frameStarts: { treble: [], bass: [F3] },
     landmarkPools: { treble: [], bass: [] },
@@ -84,6 +92,8 @@ export const LEVELS: readonly LevelConfig[] = [
     clefLayout: 'selectable',
     generation: 'five_finger',
     keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
     allowedMagnitudes: [0, 1, 2],
     frameStarts: { treble: [C4], bass: [C3] },
     landmarkPools: { treble: [], bass: [] },
@@ -98,6 +108,8 @@ export const LEVELS: readonly LevelConfig[] = [
     clefLayout: 'selectable',
     generation: 'five_finger',
     keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
     allowedMagnitudes: [0, 1, 2],
     frameStarts: { treble: TREBLE_FRAMES_ALL, bass: BASS_FRAMES_ALL },
     landmarkPools: { treble: [], bass: [] },
@@ -112,6 +124,8 @@ export const LEVELS: readonly LevelConfig[] = [
     clefLayout: 'grand_alternating',
     generation: 'five_finger',
     keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
     allowedMagnitudes: [0, 1, 2],
     frameStarts: { treble: TREBLE_FRAMES_ALL, bass: BASS_FRAMES_ALL },
     landmarkPools: { treble: [], bass: [] },
@@ -121,12 +135,82 @@ export const LEVELS: readonly LevelConfig[] = [
   {
     id: 'level-7',
     number: 7,
-    name: 'Hóa biểu giọng (Sol & Fa trưởng)',
-    description: 'Luyện nhớ hóa biểu Sol trưởng (F#) và Fa trưởng (Bb) trong khung 5 ngón có chứa phím đen.',
+    name: 'Luyện nhịp thuần (Paul Harris)',
+    description: 'Khuông 1 dòng, nhịp 4/4 & 3/4, phối nốt đen, trắng, cặp móc đơn và dấu lặng.',
+    clefLayout: 'rhythm_single',
+    generation: 'rhythm_only',
+    keySignatureMode: 'fixed_C',
+    defaultMode: 'rhythm_only',
+    supportedModes: ['rhythm_only'],
+    supportsTimeSignatureChoice: true,
+    allowedMagnitudes: [],
+    frameStarts: { treble: [], bass: [] },
+    landmarkPools: { treble: [], bass: [] },
+    anchorLandmarks: [],
+    landmarkHintDefault: false,
+  },
+  {
+    id: 'level-8',
+    number: 8,
+    name: 'Giai điệu giữ nhịp',
+    description: 'Khóa Sol hoặc Fa, khung 5 ngón dịch chuyển, nhịp 4/4 & 3/4 kết hợp nốt trắng và dấu lặng.',
+    clefLayout: 'selectable',
+    generation: 'melodic_rhythm',
+    keySignatureMode: 'fixed_C',
+    defaultMode: 'flow',
+    supportedModes: ['flow', 'wait'],
+    supportsTimeSignatureChoice: true,
+    allowedMagnitudes: [0, 1, 2],
+    frameStarts: { treble: TREBLE_FRAMES_ALL, bass: BASS_FRAMES_ALL },
+    landmarkPools: { treble: [], bass: [] },
+    anchorLandmarks: [C3, F3, C4, G4, C5],
+    landmarkHintDefault: false,
+  },
+  {
+    id: 'level-9',
+    number: 9,
+    name: 'Dáng hợp âm tay trái',
+    description: 'Khóa Fa: luyện 3 hợp âm khối Đô trưởng (C, F/C, G7 rút gọn) dạng nốt tròn & nốt trắng. Cần Web MIDI hoặc bàn phím giả lập.',
+    clefLayout: 'bass',
+    generation: 'chords_bass',
+    keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
+    requiresPolyphony: true,
+    allowedMagnitudes: [],
+    frameStarts: { treble: [], bass: [] },
+    landmarkPools: { treble: [], bass: [] },
+    anchorLandmarks: [C3, F3],
+    landmarkHintDefault: false,
+  },
+  {
+    id: 'level-10',
+    number: 10,
+    name: 'Ghép 2 tay đồng thời',
+    description: 'Khuông đôi: tay trái giữ hợp âm khối (nốt tròn/trắng), tay phải đánh giai điệu 5 ngón C4–G4 (nốt đen/trắng). Cần Web MIDI hoặc bàn phím giả lập.',
+    clefLayout: 'grand_simultaneous',
+    generation: 'two_hands_simultaneous',
+    keySignatureMode: 'fixed_C',
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
+    requiresPolyphony: true,
+    allowedMagnitudes: [0, 1, 2],
+    frameStarts: { treble: [C4], bass: [] },
+    landmarkPools: { treble: [], bass: [] },
+    anchorLandmarks: [C3, F3, C4, G4],
+    landmarkHintDefault: false,
+  },
+  {
+    id: 'level-11',
+    number: 11,
+    name: 'Quãng 4–5 & Dấu hóa (G / F trưởng)',
+    description: 'Mở rộng bước nhảy lên quãng 4 và quãng 5 trong khung 5 ngón, chọn hóa biểu Sol trưởng (F#) hoặc Fa trưởng (Bb).',
     clefLayout: 'selectable',
     generation: 'five_finger',
     keySignatureMode: 'selectable_GF',
-    allowedMagnitudes: [0, 1, 2],
+    defaultMode: 'wait',
+    supportedModes: ['wait', 'flow'],
+    allowedMagnitudes: [0, 1, 2, 3, 4],
     frameStarts: { treble: [], bass: [] },
     keyFrameStarts: {
       G: {

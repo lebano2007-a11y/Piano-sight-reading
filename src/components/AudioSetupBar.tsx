@@ -1,5 +1,10 @@
 // Audio device selector, collapsible real-time Debug Calibration Bar, and mic error notices.
 import { useEffect, useRef, useState } from 'react';
+import {
+  DEFAULT_AUDIO_LATENCY_OFFSET_MS,
+  MAX_AUDIO_LATENCY_OFFSET_MS,
+  MIN_AUDIO_LATENCY_OFFSET_MS,
+} from '../audio/metronomeMath';
 import { DEFAULT_AUDIO_PARAMS, type PitchAudioParams } from '../input/pitchUtils';
 import {
   PitchAudioInput,
@@ -20,9 +25,11 @@ interface AudioSetupBarProps {
   devices: readonly AudioInputDevice[];
   selectedDeviceId: string;
   params: PitchAudioParams;
+  latencyOffsetMs: number;
   onToggleMic: () => void;
   onSelectDevice: (deviceId: string) => void;
   onParamsChange: (partial: Partial<PitchAudioParams>) => void;
+  onLatencyOffsetChange: (ms: number) => void;
 }
 
 const EMPTY_DEBUG: AudioDebugFrame = {
@@ -43,9 +50,11 @@ export default function AudioSetupBar({
   devices,
   selectedDeviceId,
   params,
+  latencyOffsetMs,
   onToggleMic,
   onSelectDevice,
   onParamsChange,
+  onLatencyOffsetChange,
 }: AudioSetupBarProps) {
   const [debug, setDebug] = useState<AudioDebugFrame>(EMPTY_DEBUG);
   const [showDebug, setShowDebug] = useState(true);
@@ -137,7 +146,10 @@ export default function AudioSetupBar({
               </button>
               <button
                 type="button"
-                onClick={() => onParamsChange({ ...DEFAULT_AUDIO_PARAMS })}
+                onClick={() => {
+                  onParamsChange({ ...DEFAULT_AUDIO_PARAMS });
+                  onLatencyOffsetChange(DEFAULT_AUDIO_LATENCY_OFFSET_MS);
+                }}
                 className="py-1 text-stone-500 hover:text-stone-800 hover:underline"
               >
                 Đặt lại mặc định
@@ -230,21 +242,39 @@ export default function AudioSetupBar({
             </label>
 
             {showAdvanced && (
-              <label className="flex flex-col gap-1 text-xs sm:col-span-2">
-                <div className="flex justify-between text-stone-700">
-                  <span className="font-medium">Ngưỡng Clarity (Nâng cao — giảm nhẹ nếu nốt trầm khó bắt)</span>
-                  <span className="font-mono">{params.clarityThreshold.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.7}
-                  max={0.98}
-                  step={0.01}
-                  value={params.clarityThreshold}
-                  onChange={(e) => onParamsChange({ clarityThreshold: Number(e.target.value) })}
-                  className="h-6 accent-blue-600"
-                />
-              </label>
+              <>
+                <label className="flex flex-col gap-1 text-xs">
+                  <div className="flex justify-between text-stone-700">
+                    <span className="font-medium">Ngưỡng Clarity (giảm nhẹ nếu nốt trầm khó bắt)</span>
+                    <span className="font-mono">{params.clarityThreshold.toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.7}
+                    max={0.98}
+                    step={0.01}
+                    value={params.clarityThreshold}
+                    onChange={(e) => onParamsChange({ clarityThreshold: Number(e.target.value) })}
+                    className="h-6 accent-blue-600"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs">
+                  <div className="flex justify-between text-stone-700">
+                    <span className="font-medium">Bù trễ Micro ở Flow Mode</span>
+                    <span className="font-mono">{latencyOffsetMs > 0 ? `+${latencyOffsetMs}` : latencyOffsetMs} ms</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={MIN_AUDIO_LATENCY_OFFSET_MS}
+                    max={MAX_AUDIO_LATENCY_OFFSET_MS}
+                    step={5}
+                    value={latencyOffsetMs}
+                    onChange={(e) => onLatencyOffsetChange(Number(e.target.value))}
+                    className="h-6 accent-blue-600"
+                  />
+                </label>
+              </>
             )}
           </div>
         </div>

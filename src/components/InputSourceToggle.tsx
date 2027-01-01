@@ -1,6 +1,6 @@
-// Quick switcher between Mock keyboard input, Real-time Mic/Line-in, and v2 MIDI placeholder.
+// Quick switcher between Mock keyboard, Real-time Mic/Line-in, and Web MIDI API.
 
-export type InputSource = 'mock' | 'audio';
+export type InputSource = 'mock' | 'audio' | 'midi';
 
 interface InputSourceToggleProps {
   source: InputSource;
@@ -46,11 +46,17 @@ export default function InputSourceToggle({ source, onChange }: InputSourceToggl
 
       <button
         type="button"
-        disabled
-        title="Sẽ hỗ trợ ở phiên bản v2"
-        className="min-h-[40px] cursor-not-allowed rounded-md px-3 py-1.5 text-sm font-medium text-stone-400"
+        role="radio"
+        aria-checked={source === 'midi'}
+        onClick={(e) => {
+          onChange('midi');
+          e.currentTarget.blur();
+        }}
+        className={`min-h-[40px] rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+          source === 'midi' ? 'bg-emerald-600 text-white' : 'text-stone-700 hover:bg-stone-100'
+        }`}
       >
-        MIDI (v2)
+        Web MIDI
       </button>
     </div>
   );

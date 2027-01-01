@@ -1,12 +1,15 @@
-// Visual 5-finger hand placement guide with finger numbers (1–5),
-// landmark highlights, and dark-key styling for sharps/flats (F# / Bb).
+// Visual hand placement guide: 5-finger diagrams (with finger numbers 1–5,
+// landmarks, sharp/flat dark keys), block chord voicings (Level 9–10), and rhythm tips.
+import { C_MAJOR_CHORD_LIST } from '../core/chords';
 import { frameKeys, isLandmark, isWhiteKey, midiToNoteName } from '../core/musicTheory';
-import type { HandFrames, KeySignature, StaffClef } from '../core/types';
+import type { ClefMode, HandFrames, KeySignature, StaffClef } from '../core/types';
 
 interface HandPositionHintProps {
   hintText: string;
   frames: HandFrames;
+  clefMode?: ClefMode;
   keySignature?: KeySignature;
+  showBlockChords?: boolean;
 }
 
 function FiveFingerDiagram({
@@ -19,8 +22,6 @@ function FiveFingerDiagram({
   keySignature: KeySignature;
 }) {
   const keys = frameKeys(startMidi, keySignature);
-  // Right hand: thumb (1) on lowest -> pinky (5) on highest.
-  // Left hand: pinky (5) on lowest -> thumb (1) on highest.
   const fingers = clef === 'treble' ? [1, 2, 3, 4, 5] : [5, 4, 3, 2, 1];
   const label = clef === 'treble' ? 'Tay phải (Khóa Sol)' : 'Tay trái (Khóa Fa)';
 
@@ -62,14 +63,62 @@ function FiveFingerDiagram({
   );
 }
 
-export default function HandPositionHint({ hintText, frames, keySignature = 'C' }: HandPositionHintProps) {
+function BlockChordsDiagram() {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-semibold text-stone-600">Tay trái — 3 thế hợp âm khối (Đô trưởng)</span>
+      <div className="flex flex-wrap gap-2">
+        {C_MAJOR_CHORD_LIST.map((chord) => (
+          <div
+            key={chord.id}
+            className="flex flex-col rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-bold text-indigo-800">{chord.symbol}</span>
+              <span className="font-mono text-[11px] text-indigo-600">Ngón {chord.fingers.join('-')}</span>
+            </div>
+            <span className="mt-0.5 font-mono font-medium text-stone-800">{chord.noteNames}</span>
+            <span className="text-[10px] text-stone-500">Mock: {chord.mockKeysHint}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function HandPositionHint({
+  hintText,
+  frames,
+  clefMode,
+  keySignature = 'C',
+  showBlockChords = false,
+}: HandPositionHintProps) {
   const hasFrames = frames.bass !== undefined || frames.treble !== undefined;
 
   return (
     <div className="flex flex-col gap-2.5 rounded-lg border border-stone-200 bg-white/80 p-3">
       <div className="text-sm font-medium text-stone-700">{hintText}</div>
 
-      {hasFrames ? (
+      {clefMode === 'rhythm_single' ? (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-stone-500">
+          <span>
+            <strong className="text-green-600">Xanh lá:</strong> chuẩn (≤ 75ms)
+          </span>
+          <span>
+            <strong className="text-amber-600">Cam (Sớm / Trễ):</strong> lệch 75–160ms
+          </span>
+          <span>
+            <strong className="text-red-600">Đỏ:</strong> trượt nhịp hoặc đánh vào dấu lặng
+          </span>
+        </div>
+      ) : showBlockChords ? (
+        <div className="flex flex-wrap items-start gap-6">
+          <BlockChordsDiagram />
+          {frames.treble !== undefined && (
+            <FiveFingerDiagram clef="treble" startMidi={frames.treble} keySignature={keySignature} />
+          )}
+        </div>
+      ) : hasFrames ? (
         <div className="flex flex-wrap items-center gap-6">
           {frames.bass !== undefined && (
             <FiveFingerDiagram clef="bass" startMidi={frames.bass} keySignature={keySignature} />

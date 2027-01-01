@@ -90,6 +90,7 @@ const IDLE_DEBUG_FRAME: AudioDebugFrame = {
 };
 
 export class PitchAudioInput implements InputProvider {
+  readonly supportsPolyphony = false;
   private readonly noteEmitter = new NoteEmitter();
   private readonly debugListeners = new Set<DebugListener>();
   private readonly errorListeners = new Set<AudioErrorListener>();

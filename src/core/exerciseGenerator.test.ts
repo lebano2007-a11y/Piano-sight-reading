@@ -24,6 +24,14 @@ function notesOf(levelId: string, seed: number, clef: StaffClef | 'random' = 'tr
   return { generated, notes, staff };
 }
 
+const QUARTER_NOTE_LEVELS = LEVELS.filter(
+  (l) =>
+    l.generation !== 'rhythm_only' &&
+    l.generation !== 'melodic_rhythm' &&
+    l.generation !== 'chords_bass' &&
+    l.generation !== 'two_hands_simultaneous',
+);
+
 describe('generateFiveFingerLine', () => {
   it('never leaves the frame, starts on a landmark and respects the repeat rule', () => {
     for (let seed = 1; seed <= 300; seed++) {
@@ -56,13 +64,14 @@ describe('generateFiveFingerLine', () => {
   });
 });
 
-describe('generateExercise (all 6 levels)', () => {
-  it.each(LEVELS.map((l) => l.id))('%s produces 16 valid steps with correct initial statuses', (id) => {
+describe('generateExercise', () => {
+  it.each(QUARTER_NOTE_LEVELS.map((l) => l.id))('%s produces 16 valid steps with 4 measures', (id) => {
     const level = getLevel(id);
     for (let seed = 1; seed <= 40; seed++) {
       const generated = generateExercise(level, { rng: seededRng(seed), clefChoice: 'random' });
-      const { steps } = generated.exercise;
+      const { steps, measures } = generated.exercise;
       expect(steps).toHaveLength(STEPS_PER_EXERCISE);
+      expect(measures).toHaveLength(4);
       expect(steps.map((s) => s.status)).toEqual([
         'current',
         'upcoming',
@@ -70,33 +79,64 @@ describe('generateExercise (all 6 levels)', () => {
         'upcoming',
         ...Array<string>(12).fill('hidden'),
       ]);
-      steps.forEach((s) => {
+      steps.forEach((s, idx) => {
         expect(s.duration).toBe('q');
+        expect(s.beatOffset).toBe(idx);
+        expect(s.isRest).toBe(false);
         expect(s.trebleMidi.length + s.bassMidi.length).toBe(1);
       });
-      expect(steps[0]?.isLandmark || (level.id === 'level-7' && generated.exercise.keySignature === 'G')).toBe(true);
+      expect(steps[0]?.isLandmark || (level.id === 'level-11' && generated.exercise.keySignature === 'G')).toBe(true);
       expect(generated.exercise.attemptCount).toBe(1);
     }
   });
 
-  it('level 7 generates valid G major (F#) and F major (Bb) 5-finger exercises containing the altered key', () => {
+  it('level 7 (Paul Harris rhythm-only) produces 4 valid measures in 4/4 and 3/4 with all notes visible', () => {
     const level = getLevel('level-7');
-    for (const keyChoice of ['G', 'F'] as const) {
+    for (const ts of ['4/4', '3/4'] as const) {
+      const expectedTotal = ts === '4/4' ? 16 : 12;
+      for (let seed = 1; seed <= 40; seed++) {
+        const { exercise } = generateExercise(level, { rng: seededRng(seed), timeSignatureChoice: ts });
+        expect(exercise.clefMode).toBe('rhythm_single');
+        expect(exercise.practiceMode).toBe('rhythm_only');
+        expect(exercise.timeSignature).toBe(ts);
+        expect(exercise.measures).toHaveLength(4);
+        expect(exercise.steps.every((s) => s.status === 'upcoming')).toBe(true);
+        const totalBeats = exercise.steps.reduce((sum, s) => sum + s.durationBeats, 0);
+        expect(totalBeats).toBe(expectedTotal);
+        expect(exercise.steps[0]?.isRest).toBe(false);
+      }
+    }
+  });
+
+  it('level 8 (melodic rhythm) produces 4 valid measures in 4/4 & 3/4 inside 5-finger frames', () => {
+    const level = getLevel('level-8');
+    for (const ts of ['4/4', '3/4'] as const) {
+      const expectedTotal = ts === '4/4' ? 16 : 12;
       for (const clef of ['treble', 'bass'] as const) {
         for (let seed = 1; seed <= 30; seed++) {
           const result = generateExercise(level, {
             rng: seededRng(seed),
             clefChoice: clef,
-            keySignatureChoice: keyChoice,
+            timeSignatureChoice: ts,
           });
-          expect(result.exercise.keySignature).toBe(keyChoice);
-          expect(result.clef).toBe(clef);
+          const { exercise } = result;
+          expect(exercise.clefMode).toBe(clef);
+          expect(exercise.practiceMode).toBe('flow');
+          expect(exercise.timeSignature).toBe(ts);
+          expect(exercise.measures).toHaveLength(4);
+          expect(exercise.steps.reduce((sum, s) => sum + s.durationBeats, 0)).toBe(expectedTotal);
+          expect(exercise.steps[0]?.isRest).toBe(false);
+          expect(exercise.steps[0]?.isLandmark).toBe(true);
+
           const start = result.frames[clef] as number;
-          const keys = frameKeys(start, keyChoice);
-          // Every Level 7 frame must contain at least one black key (F# or Bb).
-          expect(keys.some((k) => k % 12 === (keyChoice === 'G' ? 6 : 10))).toBe(true);
-          const notes = result.exercise.steps.map((s) => (clef === 'treble' ? s.trebleMidi[0] : s.bassMidi[0]) as number);
-          notes.forEach((n) => expect(keys).toContain(n));
+          const keys = frameKeys(start);
+          const playableSteps = exercise.steps.filter((s) => !s.isRest);
+          expect(playableSteps.length).toBeGreaterThan(0);
+          playableSteps.forEach((s) => {
+            const midi = (clef === 'treble' ? s.trebleMidi[0] : s.bassMidi[0]) as number;
+            expect(keys).toContain(midi);
+            expect(['q', 'h']).toContain(s.duration);
+          });
         }
       }
     }
@@ -126,7 +166,6 @@ describe('generateExercise (all 6 levels)', () => {
         }
       });
 
-      // Neither hand repeats the same note 3 times in a row.
       for (const line of [trebleNotes, bassNotes]) {
         for (let i = 2; i < line.length; i++) {
           expect(line[i] === line[i - 1] && line[i] === line[i - 2]).toBe(false);
@@ -209,7 +248,84 @@ describe('generateExercise (all 6 levels)', () => {
     }
   });
 
-  it('every configured frame contains at least one landmark', () => {
+  it('level 9 generates valid C, F/C, G7 bass block chords summing to 4 beats per measure', () => {
+    const level = getLevel('level-9');
+    const validChords = new Set(['48,52,55', '48,53,57', '47,53,55']);
+    for (let seed = 1; seed <= 40; seed++) {
+      const { exercise } = generateExercise(level, { rng: seededRng(seed) });
+      expect(exercise.clefMode).toBe('bass');
+      expect(exercise.measures).toHaveLength(4);
+      for (const m of exercise.measures) {
+        expect(m.bassEvents.reduce((sum, ev) => sum + ev.durationBeats, 0)).toBe(4);
+        for (const ev of m.bassEvents) {
+          expect(validChords.has(ev.midiNotes.join(','))).toBe(true);
+          expect(['w', 'h']).toContain(ev.duration);
+        }
+      }
+    }
+  });
+
+  it('level 10 generates simultaneous 2-hand Grand Staff with independent durations and merged beatOffsets', () => {
+    const level = getLevel('level-10');
+    const trebleAllowed = frameKeys(60);
+    for (let seed = 1; seed <= 40; seed++) {
+      const { exercise } = generateExercise(level, { rng: seededRng(seed) });
+      expect(exercise.clefMode).toBe('grand_simultaneous');
+      expect(exercise.measures).toHaveLength(4);
+      for (const m of exercise.measures) {
+        expect(m.trebleEvents.reduce((sum, ev) => sum + ev.durationBeats, 0)).toBe(4);
+        expect(m.bassEvents.reduce((sum, ev) => sum + ev.durationBeats, 0)).toBe(4);
+        for (const ev of m.trebleEvents) {
+          expect(trebleAllowed).toContain(ev.midiNotes[0]);
+          expect(ev.stepId).toBeDefined();
+        }
+        for (const ev of m.bassEvents) {
+          expect(ev.midiNotes).toHaveLength(3);
+          expect(ev.stepId).toBeDefined();
+        }
+      }
+      // Step 0 always strikes both hands together; later steps include RH-only attacks while LH holds.
+      expect(exercise.steps[0]?.trebleMidi.length).toBe(1);
+      expect(exercise.steps[0]?.bassMidi.length).toBe(3);
+      expect(exercise.steps.some((s) => s.trebleMidi.length === 1 && s.bassMidi.length === 0)).toBe(true);
+      // Beat offsets strictly increasing
+      for (let i = 1; i < exercise.steps.length; i++) {
+        expect(exercise.steps[i]!.beatOffset).toBeGreaterThan(exercise.steps[i - 1]!.beatOffset);
+      }
+    }
+  });
+
+  it('level 11 generates valid G/F major exercises including 4th and 5th intervals inside 5-finger frames', () => {
+    const level = getLevel('level-11');
+    let sawFourthOrFifth = false;
+    for (const keyChoice of ['G', 'F'] as const) {
+      for (const clef of ['treble', 'bass'] as const) {
+        for (let seed = 1; seed <= 30; seed++) {
+          const result = generateExercise(level, {
+            rng: seededRng(seed),
+            clefChoice: clef,
+            keySignatureChoice: keyChoice,
+          });
+          expect(result.exercise.keySignature).toBe(keyChoice);
+          expect(result.clef).toBe(clef);
+          const start = result.frames[clef] as number;
+          const keys = frameKeys(start, keyChoice);
+          expect(keys.some((k) => k % 12 === (keyChoice === 'G' ? 6 : 10))).toBe(true);
+          const notes = result.exercise.steps.map((s) => (clef === 'treble' ? s.trebleMidi[0] : s.bassMidi[0]) as number);
+          notes.forEach((n, idx) => {
+            expect(keys).toContain(n);
+            if (idx >= 1) {
+              const stepDelta = Math.abs(keys.indexOf(n) - keys.indexOf(notes[idx - 1]!));
+              if (stepDelta >= 3) sawFourthOrFifth = true;
+            }
+          });
+        }
+      }
+    }
+    expect(sawFourthOrFifth).toBe(true);
+  });
+
+  it('every configured C-major frame contains at least one landmark', () => {
     for (const level of LEVELS) {
       for (const clef of ['treble', 'bass'] as const) {
         for (const start of level.frameStarts[clef]) {

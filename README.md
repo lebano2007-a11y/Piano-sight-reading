@@ -188,3 +188,13 @@ npm run build
 # Xem thử bản build production
 npm run preview
 ```
+
+---
+
+## 11. Nâng cấp v2 đã tích hợp
+
+Xem đặc tả đầy đủ tại `README_v2.md` và kế hoạch tại `PLAN_v2.md`:
+- **Nguồn vào đa âm:** Hỗ trợ đầy đủ **Web MIDI API** (Note On/Off, hot-plug, MIDI Debug Bar) và **Bàn phím giả lập đa âm** (bấm nhiều phím cùng lúc, hỗ trợ dải `C2–B5`), giữ nguyên **Micro / Line-in (v1)** cho các bài đơn âm.
+- **Metronome & Flow Mode:** Bộ đếm nhịp chuẩn Web Audio Clock (`40–120 BPM`), đếm vào 1 ô, công tắc *30 giây quét bài*, playhead 60fps, chấm *Chuẩn / Sớm / Trễ / Miss* và tổng kết cao độ + nhịp điệu.
+- **Giáo trình mở rộng Level 1–11:** Thêm **Level 7** (Luyện nhịp thuần Paul Harris — khuông 1 dòng, 4/4 & 3/4, móc đơn nối đuôi), **Level 8** (Giai điệu giữ nhịp), **Level 9** (Hợp âm khối tay trái `C`, `F/C`, `G7`), **Level 10** (Ghép 2 tay đồng thời trên Grand Staff), và **Level 11** (Quãng 4–5 & hóa biểu Sol/Fa trưởng).
+
