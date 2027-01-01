@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #fdfbf6;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-stone-100 text-stone-900 antialiased;
+}
+
+/* Wrong-note feedback: short horizontal shake on the SVG group of the note. */
+@keyframes note-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.sr-note-wrong {
+  transform-box: fill-box;
+  animation: note-shake 0.35s ease-in-out;
+}
+
+.sr-staff svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
