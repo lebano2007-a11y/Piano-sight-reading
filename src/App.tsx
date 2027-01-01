@@ -1,14 +1,18 @@
-// Stage 1 application shell: level picker (single-staff levels), staff, basic
-// wrong-note feedback and keyboard mock input. Full UX arrives in stage 3.
+// Application shell (Stage 2): integrates real-time PitchAudioInput alongside
+// MockKeyboardInput, with source toggle and AudioSetupBar calibration UI.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import StaffCanvas from './components/StaffCanvas';
+import AudioSetupBar from './components/AudioSetupBar';
+import InputSourceToggle, { type InputSource } from './components/InputSourceToggle';
 import KeyboardMapHint from './components/KeyboardMapHint';
+import StaffCanvas from './components/StaffCanvas';
 import { LEVELS, getLevel } from './core/curriculum';
 import { generateExercise, isLevelSupported } from './core/exerciseGenerator';
 import { midiToNoteName } from './core/musicTheory';
 import type { ClefChoice, HandFrames, StaffClef } from './core/types';
 import { usePracticeEngine, type PracticeFeedback } from './engine/usePracticeEngine';
 import { MockKeyboardInput } from './input/MockKeyboardInput';
+import { PitchAudioInput, type AudioInputDevice } from './input/PitchAudioInput';
+import { DEFAULT_AUDIO_PARAMS, type PitchAudioParams } from './input/pitchUtils';
 
 const CLEF_CHOICES: { value: ClefChoice; label: string }[] = [
   { value: 'treble', label: 'Khóa Sol' },
@@ -18,6 +22,27 @@ const CLEF_CHOICES: { value: ClefChoice; label: string }[] = [
 
 function notesLabel(midiNotes: readonly number[]): string {
   return midiNotes.map(midiToNoteName).join(' + ');
+}
+
+function formatAudioError(err: unknown): string {
+  if (err instanceof DOMException) {
+    switch (err.name) {
+      case 'NotAllowedError':
+      case 'PermissionDeniedError':
+        return 'Bạn đã từ chối quyền truy cập micro. Hãy cấp quyền trong thanh địa chỉ trình duyệt rồi thử lại.';
+      case 'NotFoundError':
+      case 'DevicesNotFoundError':
+        return 'Không tìm thấy micro hoặc thiết bị âm thanh đầu vào nào.';
+      case 'NotReadableError':
+        return 'Không thể mở thiết bị âm thanh (có thể đang được ứng dụng khác sử dụng).';
+      case 'OverconstrainedError':
+        return 'Thiết bị đã chọn không còn khả dụng. Hãy chọn lại thiết bị khác.';
+      default:
+        return `Lỗi âm thanh (${err.name}): ${err.message}`;
+    }
+  }
+  if (err instanceof Error) return err.message;
+  return 'Không thể khởi động micro. Vui lòng thử lại.';
 }
 
 function FeedbackLine({ feedback }: { feedback: PracticeFeedback | null }) {
@@ -38,18 +63,115 @@ export default function App() {
   const [levelId, setLevelId] = useState('level-2');
   const [clefChoice, setClefChoice] = useState<ClefChoice>('treble');
   const [showLandmarkHint, setShowLandmarkHint] = useState(() => getLevel('level-2').landmarkHintDefault);
-  const previousFrames = useRef<HandFrames>({});
+  const [inputSource, setInputSource] = useState<InputSource>('mock');
+  const [audioRunning, setAudioRunning] = useState(false);
+  const [audioStarting, setAudioStarting] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [audioDevices, setAudioDevices] = useState<AudioInputDevice[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [audioParams, setAudioParams] = useState<PitchAudioParams>({ ...DEFAULT_AUDIO_PARAMS });
 
+  const previousFrames = useRef<HandFrames>({});
   const level = getLevel(levelId);
 
-  // Stage 1 uses only the keyboard mock; the source toggle arrives in stage 2.
-  const provider = useMemo(() => new MockKeyboardInput(), []);
-  useEffect(() => {
-    void provider.start();
-    return () => provider.stop();
-  }, [provider]);
+  const mockInput = useMemo(() => new MockKeyboardInput(), []);
+  const audioInput = useMemo(() => new PitchAudioInput(), []);
+  const activeProvider = inputSource === 'mock' ? mockInput : audioInput;
 
-  const engine = usePracticeEngine(provider);
+  // Manage provider lifecycle when switching input sources.
+  useEffect(() => {
+    if (inputSource === 'mock') {
+      audioInput.stop();
+      setAudioRunning(false);
+      setAudioStarting(false);
+      setAudioError(null);
+      void mockInput.start();
+      return () => mockInput.stop();
+    }
+    mockInput.stop();
+    return undefined;
+  }, [inputSource, mockInput, audioInput]);
+
+  // Ensure audio stream is released on unmount.
+  useEffect(() => {
+    return () => audioInput.stop();
+  }, [audioInput]);
+
+  const refreshAudioDevices = useCallback(async () => {
+    try {
+      const list = await PitchAudioInput.listInputDevices();
+      setAudioDevices(list);
+    } catch {
+      // Ignore enumeration errors before permission is granted.
+    }
+  }, []);
+
+  // Refresh device list when entering audio mode and whenever hardware changes.
+  useEffect(() => {
+    if (inputSource !== 'audio') return undefined;
+    void refreshAudioDevices();
+
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices?.addEventListener) return undefined;
+    const handleDeviceChange = () => {
+      void refreshAudioDevices();
+    };
+    mediaDevices.addEventListener('devicechange', handleDeviceChange);
+    return () => mediaDevices.removeEventListener('devicechange', handleDeviceChange);
+  }, [inputSource, refreshAudioDevices]);
+
+  const startAudio = useCallback(
+    async (deviceId: string) => {
+      setAudioStarting(true);
+      setAudioError(null);
+      try {
+        await audioInput.start(deviceId || undefined);
+        setAudioRunning(true);
+        // Re-enumerate after permission is granted so full device labels appear.
+        await refreshAudioDevices();
+      } catch (err) {
+        audioInput.stop();
+        setAudioRunning(false);
+        setAudioError(formatAudioError(err));
+      } finally {
+        setAudioStarting(false);
+      }
+    },
+    [audioInput, refreshAudioDevices],
+  );
+
+  const handleToggleMic = useCallback(() => {
+    if (audioRunning) {
+      audioInput.stop();
+      setAudioRunning(false);
+      setAudioError(null);
+    } else {
+      void startAudio(selectedDeviceId);
+    }
+  }, [audioRunning, audioInput, startAudio, selectedDeviceId]);
+
+  const handleSelectDevice = useCallback(
+    (deviceId: string) => {
+      setSelectedDeviceId(deviceId);
+      if (audioRunning) {
+        void startAudio(deviceId);
+      }
+    },
+    [audioRunning, startAudio],
+  );
+
+  const handleAudioParamsChange = useCallback(
+    (partial: Partial<PitchAudioParams>) => {
+      setAudioParams((prev) => {
+        const next = { ...prev, ...partial };
+        audioInput.setParams(next);
+        return next;
+      });
+    },
+    [audioInput],
+  );
+
+  const engine = usePracticeEngine(activeProvider);
   const { state, stats, loadExercise } = engine;
   const exercise = state.exercise;
 
@@ -62,7 +184,6 @@ export default function App() {
     loadExercise(generated.exercise);
   }, [levelId, clefChoice, loadExercise]);
 
-  // Generate a fresh exercise whenever the level or clef preference changes.
   useEffect(() => {
     newExercise();
   }, [newExercise]);
@@ -72,7 +193,6 @@ export default function App() {
     setLevelId(next.id);
     setShowLandmarkHint(next.landmarkHintDefault);
     previousFrames.current = {};
-    // Return focus to the page so the keyboard mock receives key presses again.
     event.currentTarget.blur();
   };
 
@@ -81,21 +201,29 @@ export default function App() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-4 p-4 sm:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-stone-800">Luyện đọc thị tấu Piano</h1>
-          <p className="text-sm text-stone-500">Nguồn vào: Bàn phím máy tính (giả lập)</p>
+          <p className="text-sm text-stone-500">
+            {inputSource === 'mock'
+              ? 'Nguồn vào: Bàn phím máy tính (giả lập)'
+              : 'Nguồn vào: Micro / Line-in (thời gian thực)'}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            newExercise();
-            e.currentTarget.blur();
-          }}
-          className="rounded-lg bg-stone-800 px-4 py-2 font-medium text-white hover:bg-stone-700"
-        >
-          Bài mới
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <InputSourceToggle source={inputSource} onChange={setInputSource} />
+          <button
+            type="button"
+            onClick={(e) => {
+              newExercise();
+              e.currentTarget.blur();
+            }}
+            className="rounded-lg bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
+          >
+            Bài mới
+          </button>
+        </div>
       </header>
 
       <section className="flex flex-wrap items-center gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
@@ -190,7 +318,22 @@ export default function App() {
         )}
       </main>
 
-      <KeyboardMapHint />
+      {inputSource === 'audio' ? (
+        <AudioSetupBar
+          audioInput={audioInput}
+          isRunning={audioRunning}
+          isStarting={audioStarting}
+          error={audioError}
+          devices={audioDevices}
+          selectedDeviceId={selectedDeviceId}
+          params={audioParams}
+          onToggleMic={handleToggleMic}
+          onSelectDevice={handleSelectDevice}
+          onParamsChange={handleAudioParamsChange}
+        />
+      ) : (
+        <KeyboardMapHint />
+      )}
     </div>
   );
 }

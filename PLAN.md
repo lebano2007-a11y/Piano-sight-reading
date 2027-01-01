@@ -7,7 +7,7 @@ Kế hoạch triển khai chi tiết, bám sát `README.md` và các quyết đ�
 | Chặng | Nội dung | Trạng thái |
 | :---: | :--- | :--- |
 | 1 | Core, Khuông nhạc & Mock Input | ✅ Hoàn thành |
-| 2 | Audio Pitch & Onset Engine | ⏳ Chưa bắt đầu |
+| 2 | Audio Pitch & Onset Engine | ✅ Hoàn thành |
 | 3 | Hoàn thiện UX sư phạm | ⏳ Chưa bắt đầu |
 | 4 | Kiểm thử & Hoàn thiện build | ⏳ Chưa bắt đầu |
 
