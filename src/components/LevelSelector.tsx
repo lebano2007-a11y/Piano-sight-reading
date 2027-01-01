@@ -1,7 +1,7 @@
-// Level selector (Levels 1–6), clef selector (Levels 4–5), landmark hint toggle,
-// and hand position guide toggle. Sized for comfortable touch targets on tablets.
+// Level selector (Levels 1–7), clef selector (Levels 4–5, 7), key signature
+// selector (Level 7), landmark hint toggle, and hand position guide toggle.
 import { LEVELS } from '../core/curriculum';
-import type { ClefChoice, LevelConfig } from '../core/types';
+import type { ClefChoice, KeySignatureChoice, LevelConfig } from '../core/types';
 
 const CLEF_CHOICES: { value: ClefChoice; label: string }[] = [
   { value: 'treble', label: 'Khóa Sol' },
@@ -9,13 +9,21 @@ const CLEF_CHOICES: { value: ClefChoice; label: string }[] = [
   { value: 'random', label: 'Ngẫu nhiên' },
 ];
 
+const KEY_CHOICES: { value: KeySignatureChoice; label: string }[] = [
+  { value: 'G', label: 'Sol trưởng (1#)' },
+  { value: 'F', label: 'Fa trưởng (1b)' },
+  { value: 'random', label: 'Ngẫu nhiên' },
+];
+
 interface LevelSelectorProps {
   currentLevel: LevelConfig;
   clefChoice: ClefChoice;
+  keySignatureChoice: KeySignatureChoice;
   showLandmarkHint: boolean;
   showHandGuide: boolean;
   onSelectLevel: (levelId: string) => void;
   onChangeClef: (choice: ClefChoice) => void;
+  onChangeKeySignature: (choice: KeySignatureChoice) => void;
   onToggleLandmarkHint: (enabled: boolean) => void;
   onToggleHandGuide: () => void;
 }
@@ -23,10 +31,12 @@ interface LevelSelectorProps {
 export default function LevelSelector({
   currentLevel,
   clefChoice,
+  keySignatureChoice,
   showLandmarkHint,
   showHandGuide,
   onSelectLevel,
   onChangeClef,
+  onChangeKeySignature,
   onToggleLandmarkHint,
   onToggleHandGuide,
 }: LevelSelectorProps) {
@@ -66,6 +76,30 @@ export default function LevelSelector({
                 className={`min-h-[44px] rounded-md border px-3 py-1.5 transition-colors ${
                   clefChoice === choice.value
                     ? 'border-blue-600 bg-blue-600 text-white'
+                    : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+                }`}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {currentLevel.keySignatureMode === 'selectable_GF' && (
+          <div className="flex flex-wrap items-center gap-1 text-sm" role="radiogroup" aria-label="Chọn hóa biểu giọng">
+            {KEY_CHOICES.map((choice) => (
+              <button
+                key={choice.value}
+                type="button"
+                role="radio"
+                aria-checked={keySignatureChoice === choice.value}
+                onClick={(e) => {
+                  onChangeKeySignature(choice.value);
+                  e.currentTarget.blur();
+                }}
+                className={`min-h-[44px] rounded-md border px-3 py-1.5 transition-colors ${
+                  keySignatureChoice === choice.value
+                    ? 'border-amber-600 bg-amber-600 text-white'
                     : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
                 }`}
               >

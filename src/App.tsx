@@ -1,5 +1,5 @@
-// Main application shell (Stage 4): responsive layout for laptop & tablet,
-// structured audio error/disconnect handling, and full v1 pedagogical UX.
+// Main application shell: complete pedagogical UX across Levels 1–7,
+// Grand Staff, G/F major key signatures, responsive layout & audio calibration.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AudioSetupBar from './components/AudioSetupBar';
 import FeedbackBanner from './components/FeedbackBanner';
@@ -12,7 +12,7 @@ import SummaryModal from './components/SummaryModal';
 import { getLevel } from './core/curriculum';
 import { generateExercise } from './core/exerciseGenerator';
 import { loadSettings, saveSettings } from './core/settings';
-import type { ClefChoice, HandFrames } from './core/types';
+import type { ClefChoice, HandFrames, KeySignatureChoice } from './core/types';
 import { MAX_ATTEMPTS, usePracticeEngine } from './engine/usePracticeEngine';
 import { MockKeyboardInput } from './input/MockKeyboardInput';
 import {
@@ -33,6 +33,9 @@ export default function App() {
 
   const [levelId, setLevelId] = useState(initialSettings.levelId);
   const [clefChoice, setClefChoice] = useState<ClefChoice>(initialSettings.clefChoice);
+  const [keySignatureChoice, setKeySignatureChoice] = useState<KeySignatureChoice>(
+    initialSettings.keySignatureChoice,
+  );
   const [showLandmarkHint, setShowLandmarkHint] = useState(initialSettings.showLandmarkHint);
   const [showHandGuide, setShowHandGuide] = useState(true);
   const [inputSource, setInputSource] = useState<InputSource>(initialSettings.inputSource);
@@ -56,12 +59,13 @@ export default function App() {
     saveSettings({
       levelId,
       clefChoice,
+      keySignatureChoice,
       showLandmarkHint,
       inputSource,
       deviceId: selectedDeviceId,
       audioParams,
     });
-  }, [levelId, clefChoice, showLandmarkHint, inputSource, selectedDeviceId, audioParams]);
+  }, [levelId, clefChoice, keySignatureChoice, showLandmarkHint, inputSource, selectedDeviceId, audioParams]);
 
   useEffect(() => {
     if (inputSource === 'mock') {
@@ -89,7 +93,6 @@ export default function App() {
     }
   }, []);
 
-  // Listen for unexpected stream disconnect (e.g. unplugged audio interface).
   useEffect(() => {
     return audioInput.onError((err) => {
       setAudioRunning(false);
@@ -170,12 +173,13 @@ export default function App() {
   const newExercise = useCallback(() => {
     const generated = generateExercise(getLevel(levelId), {
       clefChoice,
+      keySignatureChoice,
       previousFrames: previousFrames.current,
     });
     previousFrames.current = { ...previousFrames.current, ...generated.frames };
     setCurrentFrames(generated.frames);
     loadExercise(generated.exercise);
-  }, [levelId, clefChoice, loadExercise]);
+  }, [levelId, clefChoice, keySignatureChoice, loadExercise]);
 
   useEffect(() => {
     newExercise();
@@ -218,10 +222,12 @@ export default function App() {
       <LevelSelector
         currentLevel={level}
         clefChoice={clefChoice}
+        keySignatureChoice={keySignatureChoice}
         showLandmarkHint={showLandmarkHint}
         showHandGuide={showHandGuide}
         onSelectLevel={handleSelectLevel}
         onChangeClef={setClefChoice}
+        onChangeKeySignature={setKeySignatureChoice}
         onToggleLandmarkHint={setShowLandmarkHint}
         onToggleHandGuide={() => setShowHandGuide((v) => !v)}
       />
@@ -237,18 +243,23 @@ export default function App() {
         </div>
 
         {showHandGuide && exercise && (
-          <HandPositionHint hintText={exercise.handPositionHint} frames={currentFrames} />
+          <HandPositionHint
+            hintText={exercise.handPositionHint}
+            frames={currentFrames}
+            keySignature={exercise.keySignature}
+          />
         )}
 
         {exercise && (
           <StaffCanvas
             steps={exercise.steps}
             clefMode={exercise.clefMode}
+            keySignature={exercise.keySignature}
             showLandmarkHint={showLandmarkHint}
           />
         )}
 
-        <FeedbackBanner feedback={state.feedback} />
+        <FeedbackBanner feedback={state.feedback} keySignature={exercise?.keySignature} />
       </main>
 
       {inputSource === 'audio' ? (

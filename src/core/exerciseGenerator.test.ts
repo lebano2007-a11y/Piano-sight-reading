@@ -74,8 +74,31 @@ describe('generateExercise (all 6 levels)', () => {
         expect(s.duration).toBe('q');
         expect(s.trebleMidi.length + s.bassMidi.length).toBe(1);
       });
-      expect(steps[0]?.isLandmark).toBe(true);
+      expect(steps[0]?.isLandmark || (level.id === 'level-7' && generated.exercise.keySignature === 'G')).toBe(true);
       expect(generated.exercise.attemptCount).toBe(1);
+    }
+  });
+
+  it('level 7 generates valid G major (F#) and F major (Bb) 5-finger exercises containing the altered key', () => {
+    const level = getLevel('level-7');
+    for (const keyChoice of ['G', 'F'] as const) {
+      for (const clef of ['treble', 'bass'] as const) {
+        for (let seed = 1; seed <= 30; seed++) {
+          const result = generateExercise(level, {
+            rng: seededRng(seed),
+            clefChoice: clef,
+            keySignatureChoice: keyChoice,
+          });
+          expect(result.exercise.keySignature).toBe(keyChoice);
+          expect(result.clef).toBe(clef);
+          const start = result.frames[clef] as number;
+          const keys = frameKeys(start, keyChoice);
+          // Every Level 7 frame must contain at least one black key (F# or Bb).
+          expect(keys.some((k) => k % 12 === (keyChoice === 'G' ? 6 : 10))).toBe(true);
+          const notes = result.exercise.steps.map((s) => (clef === 'treble' ? s.trebleMidi[0] : s.bassMidi[0]) as number);
+          notes.forEach((n) => expect(keys).toContain(n));
+        }
+      }
     }
   });
 

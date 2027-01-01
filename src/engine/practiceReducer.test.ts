@@ -16,6 +16,7 @@ function makeExercise(): Exercise {
     id: 'ex-test',
     levelId: 'level-2',
     clefMode: 'treble',
+    keySignature: 'C',
     handPositionHint: '',
     attemptCount: 1,
     steps: MELODY.map((midi, i) => ({

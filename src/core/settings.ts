@@ -1,6 +1,6 @@
 // Safe localStorage persistence for user practice preferences (PLAN.md #13).
 import { LEVELS } from './curriculum';
-import type { ClefChoice } from './types';
+import type { ClefChoice, KeySignatureChoice } from './types';
 import type { InputSource } from '../components/InputSourceToggle';
 import { DEFAULT_AUDIO_PARAMS, type PitchAudioParams } from '../input/pitchUtils';
 
@@ -9,6 +9,7 @@ const STORAGE_KEY = 'sr_trainer_settings_v1';
 export interface AppSettings {
   levelId: string;
   clefChoice: ClefChoice;
+  keySignatureChoice: KeySignatureChoice;
   showLandmarkHint: boolean;
   inputSource: InputSource;
   deviceId: string;
@@ -18,6 +19,7 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   levelId: 'level-1',
   clefChoice: 'treble',
+  keySignatureChoice: 'random',
   showLandmarkHint: true,
   inputSource: 'mock',
   deviceId: '',
@@ -35,6 +37,10 @@ function isValidLevelId(value: unknown): value is string {
 
 function isValidClefChoice(value: unknown): value is ClefChoice {
   return value === 'treble' || value === 'bass' || value === 'random';
+}
+
+function isValidKeySignatureChoice(value: unknown): value is KeySignatureChoice {
+  return value === 'G' || value === 'F' || value === 'random';
 }
 
 function isValidInputSource(value: unknown): value is InputSource {
@@ -58,6 +64,9 @@ export function loadSettings(): AppSettings {
     return {
       levelId: isValidLevelId(obj.levelId) ? obj.levelId : DEFAULT_SETTINGS.levelId,
       clefChoice: isValidClefChoice(obj.clefChoice) ? obj.clefChoice : DEFAULT_SETTINGS.clefChoice,
+      keySignatureChoice: isValidKeySignatureChoice(obj.keySignatureChoice)
+        ? obj.keySignatureChoice
+        : DEFAULT_SETTINGS.keySignatureChoice,
       showLandmarkHint:
         typeof obj.showLandmarkHint === 'boolean' ? obj.showLandmarkHint : DEFAULT_SETTINGS.showLandmarkHint,
       inputSource: isValidInputSource(obj.inputSource) ? obj.inputSource : DEFAULT_SETTINGS.inputSource,

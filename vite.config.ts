@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
+  base: command === 'build' ? '/Piano-sight-reading/' : '/',
   plugins: [react(), tailwindcss(), ...(mode === 'https' ? [basicSsl()] : [])],
   server: mode === 'https' ? { host: true } : undefined,
   test: {

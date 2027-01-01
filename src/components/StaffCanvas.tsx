@@ -1,6 +1,5 @@
-// VexFlow 4 wrapper: renders a fixed 4-measure single staff or Grand Staff and
-// colours each note by status. Hidden notes keep their slot in the formatter
-// but are drawn transparent, so the layout never shifts when notes are revealed.
+// VexFlow 4 wrapper: renders a fixed 4-measure single staff or Grand Staff
+// with optional key signature (C / G / F) and colours each note by status.
 import { useLayoutEffect, useRef } from 'react';
 import {
   BarlineType,
@@ -14,7 +13,7 @@ import {
 } from 'vexflow';
 import { BEATS_PER_MEASURE } from '../core/curriculum';
 import { midiToVexKey } from '../core/musicTheory';
-import type { ClefMode, PracticeStep, StaffClef, StepStatus } from '../core/types';
+import type { ClefMode, KeySignature, PracticeStep, StaffClef, StepStatus } from '../core/types';
 
 export const STATUS_COLORS = {
   correct: '#16a34a',
@@ -41,6 +40,7 @@ const MARKER_HEIGHT = 11;
 interface StaffCanvasProps {
   steps: readonly PracticeStep[];
   clefMode: ClefMode;
+  keySignature?: KeySignature;
   showLandmarkHint: boolean;
 }
 
@@ -61,6 +61,7 @@ function noteColor(step: PracticeStep, showLandmarkHint: boolean): string {
 function buildMeasureNotes(
   measureSteps: readonly PracticeStep[],
   clef: StaffClef,
+  keySignature: KeySignature,
   stave: Stave,
   showLandmarkHint: boolean,
   rendered: RenderedStep[],
@@ -68,7 +69,7 @@ function buildMeasureNotes(
   return measureSteps.map((step) => {
     const midi = (clef === 'treble' ? step.trebleMidi : step.bassMidi)[0];
     const note = new StaveNote({
-      keys: [midiToVexKey(midi ?? (clef === 'treble' ? 71 : 50))],
+      keys: [midiToVexKey(midi ?? (clef === 'treble' ? 71 : 50), keySignature)],
       duration: step.duration,
       clef,
       auto_stem: true,
@@ -101,10 +102,25 @@ function drawVoice(ctx: RenderContext, stave: Stave, notes: StaveNote[]): void {
   voice.draw(ctx, stave);
 }
 
+function createFirstStave(clef: StaffClef, x: number, y: number, keySignature: KeySignature): Stave {
+  const stave = new Stave(x, y, 100).addClef(clef);
+  if (keySignature !== 'C') {
+    stave.addKeySignature(keySignature);
+  }
+  stave.addTimeSignature(`${BEATS_PER_MEASURE}/4`);
+  return stave;
+}
+
 /** Computes stave widths so every measure gets equal note space. */
-function createRowStaves(clef: StaffClef, y: number, marginX: number, firstExtraOverride?: number): Stave[] {
+function createRowStaves(
+  clef: StaffClef,
+  y: number,
+  marginX: number,
+  keySignature: KeySignature,
+  firstExtraOverride?: number,
+): Stave[] {
   const available = LOGICAL_WIDTH - marginX * 2;
-  const first = new Stave(marginX, y, 100).addClef(clef).addTimeSignature(`${BEATS_PER_MEASURE}/4`);
+  const first = createFirstStave(clef, marginX, y, keySignature);
   const firstExtra = firstExtraOverride ?? first.getNoteStartX() - first.getX();
   const probe = new Stave(0, y, 100);
   const otherExtra = probe.getNoteStartX() - probe.getX();
@@ -135,36 +151,42 @@ function drawCurrentMarker(ctx: RenderContext, note: StaveNote, stave: Stave): v
   ctx.restore();
 }
 
-function renderSingleStaff(ctx: RenderContext, steps: readonly PracticeStep[], clef: StaffClef, showLandmarkHint: boolean): RenderedStep[] {
-  const staves = createRowStaves(clef, SINGLE_STAVE_Y, SINGLE_MARGIN_X);
+function renderSingleStaff(
+  ctx: RenderContext,
+  steps: readonly PracticeStep[],
+  clef: StaffClef,
+  keySignature: KeySignature,
+  showLandmarkHint: boolean,
+): RenderedStep[] {
+  const staves = createRowStaves(clef, SINGLE_STAVE_Y, SINGLE_MARGIN_X, keySignature);
   const rendered: RenderedStep[] = [];
 
   staves.forEach((stave, measure) => {
     stave.setContext(ctx).draw();
     const measureSteps = steps.slice(measure * BEATS_PER_MEASURE, (measure + 1) * BEATS_PER_MEASURE);
     if (measureSteps.length === 0) return;
-    const notes = buildMeasureNotes(measureSteps, clef, stave, showLandmarkHint, rendered);
+    const notes = buildMeasureNotes(measureSteps, clef, keySignature, stave, showLandmarkHint, rendered);
     drawVoice(ctx, stave, notes);
   });
 
   return rendered;
 }
 
-function renderGrandStaff(ctx: RenderContext, steps: readonly PracticeStep[], showLandmarkHint: boolean): RenderedStep[] {
-  // Align measure 0 width across both clefs using the wider header (clef + time signature).
-  const probeTreble = new Stave(GRAND_MARGIN_X, GRAND_TREBLE_Y, 100)
-    .addClef('treble')
-    .addTimeSignature(`${BEATS_PER_MEASURE}/4`);
-  const probeBass = new Stave(GRAND_MARGIN_X, GRAND_BASS_Y, 100)
-    .addClef('bass')
-    .addTimeSignature(`${BEATS_PER_MEASURE}/4`);
+function renderGrandStaff(
+  ctx: RenderContext,
+  steps: readonly PracticeStep[],
+  keySignature: KeySignature,
+  showLandmarkHint: boolean,
+): RenderedStep[] {
+  const probeTreble = createFirstStave('treble', GRAND_MARGIN_X, GRAND_TREBLE_Y, keySignature);
+  const probeBass = createFirstStave('bass', GRAND_MARGIN_X, GRAND_BASS_Y, keySignature);
   const sharedFirstExtra = Math.max(
     probeTreble.getNoteStartX() - probeTreble.getX(),
     probeBass.getNoteStartX() - probeBass.getX(),
   );
 
-  const trebleStaves = createRowStaves('treble', GRAND_TREBLE_Y, GRAND_MARGIN_X, sharedFirstExtra);
-  const bassStaves = createRowStaves('bass', GRAND_BASS_Y, GRAND_MARGIN_X, sharedFirstExtra);
+  const trebleStaves = createRowStaves('treble', GRAND_TREBLE_Y, GRAND_MARGIN_X, keySignature, sharedFirstExtra);
+  const bassStaves = createRowStaves('bass', GRAND_BASS_Y, GRAND_MARGIN_X, keySignature, sharedFirstExtra);
   const rendered: RenderedStep[] = [];
 
   for (let measure = 0; measure < MEASURES; measure++) {
@@ -190,11 +212,11 @@ function renderGrandStaff(ctx: RenderContext, steps: readonly PracticeStep[], sh
 
     const isTrebleMeasure = measureSteps.some((s) => s.trebleMidi.length > 0);
     if (isTrebleMeasure) {
-      const trebleNotes = buildMeasureNotes(measureSteps, 'treble', trebleStave, showLandmarkHint, rendered);
+      const trebleNotes = buildMeasureNotes(measureSteps, 'treble', keySignature, trebleStave, showLandmarkHint, rendered);
       drawVoice(ctx, trebleStave, trebleNotes);
       drawVoice(ctx, bassStave, [buildWholeRest('bass')]);
     } else {
-      const bassNotes = buildMeasureNotes(measureSteps, 'bass', bassStave, showLandmarkHint, rendered);
+      const bassNotes = buildMeasureNotes(measureSteps, 'bass', keySignature, bassStave, showLandmarkHint, rendered);
       drawVoice(ctx, trebleStave, [buildWholeRest('treble')]);
       drawVoice(ctx, bassStave, bassNotes);
     }
@@ -203,8 +225,8 @@ function renderGrandStaff(ctx: RenderContext, steps: readonly PracticeStep[], sh
   return rendered;
 }
 
-function renderStaff(container: HTMLDivElement, props: StaffCanvasProps): void {
-  const { steps, clefMode, showLandmarkHint } = props;
+function renderStaff(container: HTMLDivElement, props: Required<StaffCanvasProps>): void {
+  const { steps, clefMode, keySignature, showLandmarkHint } = props;
   container.innerHTML = '';
 
   const isGrand = clefMode === 'grand_alternating';
@@ -215,8 +237,8 @@ function renderStaff(container: HTMLDivElement, props: StaffCanvasProps): void {
   const ctx = renderer.getContext();
 
   const rendered = isGrand
-    ? renderGrandStaff(ctx, steps, showLandmarkHint)
-    : renderSingleStaff(ctx, steps, clefMode, showLandmarkHint);
+    ? renderGrandStaff(ctx, steps, keySignature, showLandmarkHint)
+    : renderSingleStaff(ctx, steps, clefMode, keySignature, showLandmarkHint);
 
   for (const { note, step, stave } of rendered) {
     if (step.status === 'current') {
@@ -239,18 +261,22 @@ function renderStaff(container: HTMLDivElement, props: StaffCanvasProps): void {
   }
 }
 
-export default function StaffCanvas(props: StaffCanvasProps) {
+export default function StaffCanvas({
+  steps,
+  clefMode,
+  keySignature = 'C',
+  showLandmarkHint,
+}: StaffCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { steps, clefMode, showLandmarkHint } = props;
 
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
-    renderStaff(container, { steps, clefMode, showLandmarkHint });
+    renderStaff(container, { steps, clefMode, keySignature, showLandmarkHint });
     return () => {
       container.innerHTML = '';
     };
-  }, [steps, clefMode, showLandmarkHint]);
+  }, [steps, clefMode, keySignature, showLandmarkHint]);
 
   return <div ref={containerRef} className="sr-staff w-full" />;
 }

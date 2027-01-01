@@ -1,14 +1,24 @@
-// Visual 5-finger hand placement guide with finger numbers (1–5) and landmark markers.
-import { frameKeys, isLandmark, midiToNoteName } from '../core/musicTheory';
-import type { HandFrames, StaffClef } from '../core/types';
+// Visual 5-finger hand placement guide with finger numbers (1–5),
+// landmark highlights, and dark-key styling for sharps/flats (F# / Bb).
+import { frameKeys, isLandmark, isWhiteKey, midiToNoteName } from '../core/musicTheory';
+import type { HandFrames, KeySignature, StaffClef } from '../core/types';
 
 interface HandPositionHintProps {
   hintText: string;
   frames: HandFrames;
+  keySignature?: KeySignature;
 }
 
-function FiveFingerDiagram({ clef, startMidi }: { clef: StaffClef; startMidi: number }) {
-  const keys = frameKeys(startMidi);
+function FiveFingerDiagram({
+  clef,
+  startMidi,
+  keySignature,
+}: {
+  clef: StaffClef;
+  startMidi: number;
+  keySignature: KeySignature;
+}) {
+  const keys = frameKeys(startMidi, keySignature);
   // Right hand: thumb (1) on lowest -> pinky (5) on highest.
   // Left hand: pinky (5) on lowest -> thumb (1) on highest.
   const fingers = clef === 'treble' ? [1, 2, 3, 4, 5] : [5, 4, 3, 2, 1];
@@ -20,24 +30,30 @@ function FiveFingerDiagram({ clef, startMidi }: { clef: StaffClef; startMidi: nu
       <div className="inline-flex gap-1">
         {keys.map((midi, i) => {
           const landmark = isLandmark(midi);
+          const blackKey = !isWhiteKey(midi);
+          const cardClass = blackKey
+            ? 'border-stone-900 bg-stone-800 text-white'
+            : landmark
+              ? 'border-purple-300 bg-purple-50/70 text-purple-700'
+              : 'border-stone-300 bg-white text-stone-800';
+          const badgeClass = blackKey
+            ? 'bg-amber-400 text-stone-950'
+            : landmark
+              ? 'bg-purple-500 text-white'
+              : 'bg-stone-200 text-stone-700';
+
           return (
             <div
               key={midi}
-              className={`flex h-16 w-11 flex-col items-center justify-between rounded-b-md border px-1 py-1.5 shadow-xs ${
-                landmark ? 'border-purple-300 bg-purple-50/70' : 'border-stone-300 bg-white'
-              }`}
+              className={`flex h-16 w-12 flex-col items-center justify-between rounded-b-md border px-1 py-1.5 shadow-xs ${cardClass}`}
             >
               <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                  landmark ? 'bg-purple-500 text-white' : 'bg-stone-200 text-stone-700'
-                }`}
+                className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${badgeClass}`}
                 title={`Ngón ${fingers[i]}`}
               >
                 {fingers[i]}
               </span>
-              <span className={`text-xs font-semibold ${landmark ? 'text-purple-700' : 'text-stone-800'}`}>
-                {midiToNoteName(midi)}
-              </span>
+              <span className="text-xs font-semibold">{midiToNoteName(midi, keySignature)}</span>
             </div>
           );
         })}
@@ -46,7 +62,7 @@ function FiveFingerDiagram({ clef, startMidi }: { clef: StaffClef; startMidi: nu
   );
 }
 
-export default function HandPositionHint({ hintText, frames }: HandPositionHintProps) {
+export default function HandPositionHint({ hintText, frames, keySignature = 'C' }: HandPositionHintProps) {
   const hasFrames = frames.bass !== undefined || frames.treble !== undefined;
 
   return (
@@ -55,10 +71,15 @@ export default function HandPositionHint({ hintText, frames }: HandPositionHintP
 
       {hasFrames ? (
         <div className="flex flex-wrap items-center gap-6">
-          {frames.bass !== undefined && <FiveFingerDiagram clef="bass" startMidi={frames.bass} />}
-          {frames.treble !== undefined && <FiveFingerDiagram clef="treble" startMidi={frames.treble} />}
+          {frames.bass !== undefined && (
+            <FiveFingerDiagram clef="bass" startMidi={frames.bass} keySignature={keySignature} />
+          )}
+          {frames.treble !== undefined && (
+            <FiveFingerDiagram clef="treble" startMidi={frames.treble} keySignature={keySignature} />
+          )}
           <span className="text-[11px] text-stone-500">
-            Số trong vòng tròn là số ngón tay (1 = ngón cái, 5 = ngón út). Phím tím là Nốt mốc.
+            Số trong vòng tròn là số ngón tay (1 = ngón cái, 5 = ngón út). Phím tím là Nốt mốc
+            {keySignature !== 'C' ? ', phím đen là nốt theo hóa biểu.' : '.'}
           </span>
         </div>
       ) : (

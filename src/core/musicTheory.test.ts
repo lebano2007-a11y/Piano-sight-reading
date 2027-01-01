@@ -44,9 +44,15 @@ describe('musicTheory', () => {
     expect((whiteOrdinal(72) ?? 0) - (whiteOrdinal(60) ?? 0)).toBe(7); // one octave
   });
 
-  it('builds 5-key frames', () => {
+  it('builds 5-key frames across C, G and F major', () => {
     expect(frameKeys(60)).toEqual([60, 62, 64, 65, 67]);
     expect(frameKeys(53)).toEqual([53, 55, 57, 59, 60]);
+    expect(frameKeys(60, 'G')).toEqual([60, 62, 64, 66, 67]); // C4 D4 E4 F#4 G4
+    expect(frameKeys(65, 'F')).toEqual([65, 67, 69, 70, 72]); // F4 G4 A4 Bb4 C5
+    expect(midiToNoteName(70, 'F')).toBe('Bb4');
+    expect(midiToVexKey(70, 'F')).toBe('bb/4');
+    expect(midiToNoteName(66, 'G')).toBe('F#4');
+    expect(midiToVexKey(66, 'G')).toBe('f#/4');
     expect(() => frameKeys(61)).toThrow();
   });
 });

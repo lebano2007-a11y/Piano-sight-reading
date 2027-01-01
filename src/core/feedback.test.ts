@@ -15,10 +15,19 @@ describe('buildWrongNoteMessage', () => {
 
   it('explains octave errors clearly', () => {
     expect(buildWrongNoteMessage([72], [60])).toBe(
-      'Vừa bấm: C5 — đúng tên nốt, sai quãng tám (cần thấp hơn 1 quãng tám)',
+      'Vừa bấm: C5 — cần C4 (đúng tên nốt, thấp hơn 1 quãng tám)',
     );
     expect(buildWrongNoteMessage([48], [72])).toBe(
-      'Vừa bấm: C3 — đúng tên nốt, sai quãng tám (cần cao hơn 2 quãng tám)',
+      'Vừa bấm: C3 — cần C5 (đúng tên nốt, cao hơn 2 quãng tám)',
+    );
+  });
+
+  it('uses Bb in F major and flags forgotten key signature accidentals', () => {
+    expect(buildWrongNoteMessage([71], [70], 'F')).toBe(
+      'Vừa bấm: B4 — cần Bb4 (xuống nửa cung — chú ý hóa biểu!)',
+    );
+    expect(buildWrongNoteMessage([65], [66], 'G')).toBe(
+      'Vừa bấm: F4 — cần F#4 (lên nửa cung — chú ý hóa biểu!)',
     );
   });
 });

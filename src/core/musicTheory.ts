@@ -1,4 +1,5 @@
-// Music theory helpers: MIDI <-> note names / VexFlow keys, white keys, landmarks.
+// Music theory helpers: MIDI <-> note names / VexFlow keys, diatonic scales, landmarks.
+import type { KeySignature } from './types';
 
 /** Lowest and highest MIDI notes used by v1 exercises (C3..B5). */
 export const MIN_EXERCISE_MIDI = 48;
@@ -9,6 +10,7 @@ export const LANDMARK_MIDI: readonly number[] = [48, 53, 60, 67, 72];
 
 const WHITE_PITCH_CLASSES: readonly number[] = [0, 2, 4, 5, 7, 9, 11];
 const SHARP_NAMES: readonly string[] = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const FLAT_NAMES: readonly string[] = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 function pitchClass(midi: number): number {
   return ((midi % 12) + 12) % 12;
@@ -31,6 +33,19 @@ export const WHITE_KEYS_MIDI: readonly number[] = Array.from(
   { length: MAX_EXERCISE_MIDI - MIN_EXERCISE_MIDI + 1 },
   (_, i) => MIN_EXERCISE_MIDI + i,
 ).filter(isWhiteKey);
+
+/** Diatonic scale MIDI notes in C3..B5 for each supported key signature. */
+const SCALE_KEYS_BY_SIGNATURE: Readonly<Record<KeySignature, readonly number[]>> = {
+  C: WHITE_KEYS_MIDI,
+  // G major: F -> F# (+1 semitone)
+  G: WHITE_KEYS_MIDI.map((midi) => (pitchClass(midi) === 5 ? midi + 1 : midi)),
+  // F major: B -> Bb (-1 semitone)
+  F: WHITE_KEYS_MIDI.map((midi) => (pitchClass(midi) === 11 ? midi - 1 : midi)),
+};
+
+export function scaleKeysForKey(keySignature: KeySignature): readonly number[] {
+  return SCALE_KEYS_BY_SIGNATURE[keySignature];
+}
 
 /** Index of a MIDI note inside WHITE_KEYS_MIDI, or -1 if absent. */
 export function whiteIndexOf(midi: number): number {
@@ -56,23 +71,41 @@ export function whiteOrdinal(midi: number): number | null {
   return Math.floor(midi / 12) * 7 + pcIndex;
 }
 
-/** Scientific pitch name using sharps, e.g. 60 -> "C4", 61 -> "C#4". */
-export function midiToNoteName(midi: number): string {
-  const name = SHARP_NAMES[pitchClass(midi)] ?? '?';
+/** Scientific pitch name respecting key signature (flats in F major, sharps otherwise). */
+export function midiToNoteName(midi: number, keySignature: KeySignature = 'C'): string {
+  const names = keySignature === 'F' ? FLAT_NAMES : SHARP_NAMES;
+  const name = names[pitchClass(midi)] ?? '?';
   return `${name}${octaveOf(midi)}`;
 }
 
-/** VexFlow key string, e.g. 60 -> "c/4", 61 -> "c#/4". */
-export function midiToVexKey(midi: number): string {
-  const name = (SHARP_NAMES[pitchClass(midi)] ?? 'C').toLowerCase();
+/**
+ * VexFlow key string respecting key signature so noteheads sit on the right
+ * staff line/space (e.g. Bb4 -> "bb/4" on the B line, F#4 -> "f#/4" on the F space).
+ */
+export function midiToVexKey(midi: number, keySignature: KeySignature = 'C'): string {
+  const names = keySignature === 'F' ? FLAT_NAMES : SHARP_NAMES;
+  const name = (names[pitchClass(midi)] ?? 'C').toLowerCase();
   return `${name}/${octaveOf(midi)}`;
 }
 
-/** Inclusive list of the 5 white keys of a frame starting at `startMidi`. */
-export function frameKeys(startMidi: number): number[] {
-  const startIdx = whiteIndexOf(startMidi);
-  if (startIdx < 0) {
-    throw new RangeError(`Frame start must be a white key in range: ${startMidi}`);
+/** Inclusive list of the 5 diatonic keys of a frame starting at `startMidi` in `keySignature`. */
+export function frameKeys(startMidi: number, keySignature: KeySignature = 'C'): number[] {
+  const scale = scaleKeysForKey(keySignature);
+  const startIdx = scale.indexOf(startMidi);
+  if (startIdx < 0 || startIdx + 4 >= scale.length) {
+    throw new RangeError(`Frame start ${startMidi} is not a valid 5-key frame in key ${keySignature}`);
   }
-  return [0, 1, 2, 3, 4].map((offset) => whiteKeyAt(startIdx + offset));
+  return scale.slice(startIdx, startIdx + 5);
+}
+
+/** Vietnamese label describing a key signature. */
+export function keySignatureLabel(keySignature: KeySignature): string {
+  switch (keySignature) {
+    case 'G':
+      return 'Sol trưởng (1# – F#)';
+    case 'F':
+      return 'Fa trưởng (1b – Bb)';
+    case 'C':
+      return 'Đô trưởng';
+  }
 }

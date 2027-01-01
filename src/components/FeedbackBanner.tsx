@@ -1,15 +1,20 @@
 // Non-obstructive feedback line below the staff with relative key-distance hints.
 import { buildWrongNoteMessage } from '../core/feedback';
+import type { KeySignature } from '../core/types';
 import type { PracticeFeedback } from '../engine/usePracticeEngine';
 
 interface FeedbackBannerProps {
   feedback: PracticeFeedback | null;
+  keySignature?: KeySignature;
 }
 
-export default function FeedbackBanner({ feedback }: FeedbackBannerProps) {
+export default function FeedbackBanner({ feedback, keySignature = 'C' }: FeedbackBannerProps) {
   if (!feedback) {
     return (
-      <div className="flex min-h-10 items-center rounded-lg bg-stone-100/80 px-3 text-sm text-stone-500" aria-live="polite">
+      <div
+        className="flex min-h-10 items-center rounded-lg bg-stone-100/80 px-3 text-sm text-stone-500"
+        aria-live="polite"
+      >
         Đánh nốt đang tô xanh dương (có mũi tên ▼ phía trên) để bắt đầu.
       </div>
     );
@@ -21,7 +26,7 @@ export default function FeedbackBanner({ feedback }: FeedbackBannerProps) {
         className="flex min-h-10 items-center rounded-lg border border-red-200 bg-red-50 px-3 text-sm font-medium text-red-700"
         aria-live="polite"
       >
-        {buildWrongNoteMessage(feedback.played, feedback.expected)}
+        {buildWrongNoteMessage(feedback.played, feedback.expected, keySignature)}
       </div>
     );
   }

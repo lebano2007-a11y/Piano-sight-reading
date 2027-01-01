@@ -5,6 +5,12 @@
 export type ClefMode = 'treble' | 'bass' | 'grand_alternating';
 export type StepStatus = 'hidden' | 'upcoming' | 'current' | 'correct' | 'wrong';
 
+/** Musical key signature supported by the exercise generator and renderer. */
+export type KeySignature = 'C' | 'G' | 'F';
+
+/** User preference for Level 7 key signatures. */
+export type KeySignatureChoice = 'G' | 'F' | 'random';
+
 export interface PracticeStep {
   id: string;
   trebleMidi: number[]; // v1: at most 1 element; v2: right-hand chord
@@ -18,6 +24,7 @@ export interface Exercise {
   id: string;
   levelId: string;
   clefMode: ClefMode;
+  keySignature: KeySignature;
   handPositionHint: string; // e.g. "Tay phải: Đặt 5 ngón từ C4 đến G4"
   steps: PracticeStep[];
   attemptCount: number; // 1 or 2 (max 2 attempts)
@@ -42,15 +49,15 @@ export interface InputProvider {
 /** Staff a single hand reads from. */
 export type StaffClef = 'treble' | 'bass';
 
-/** User preference for levels where the clef is selectable (Level 4–5). */
+/** User preference for levels where the clef is selectable (Level 4–5, 7). */
 export type ClefChoice = 'treble' | 'bass' | 'random';
 
-/** Magnitude of a melodic step measured in white-key indices. */
+/** Magnitude of a melodic step measured in diatonic scale degrees. */
 export type IntervalMagnitude = 0 | 1 | 2;
 
 /**
  * How the notes of a level are generated.
- * - `five_finger`: constrained random walk inside a 5-white-key frame.
+ * - `five_finger`: constrained random walk inside a 5-key diatonic frame.
  * - `landmark_jumps`: free jumps between landmark notes (Level 1).
  */
 export type GenerationMode = 'five_finger' | 'landmark_jumps';
@@ -63,6 +70,8 @@ export type GenerationMode = 'five_finger' | 'landmark_jumps';
  */
 export type LevelClefLayout = 'treble' | 'bass' | 'selectable' | 'grand_alternating';
 
+export type KeySignatureMode = 'fixed_C' | 'selectable_GF';
+
 export interface LevelConfig {
   id: string;
   number: number;
@@ -70,9 +79,12 @@ export interface LevelConfig {
   description: string; // Vietnamese short description
   clefLayout: LevelClefLayout;
   generation: GenerationMode;
+  keySignatureMode: KeySignatureMode;
   allowedMagnitudes: readonly IntervalMagnitude[];
-  /** Candidate 5-finger frames per staff, identified by the MIDI of the lowest key. */
+  /** Candidate 5-finger frames per staff (C major), identified by lowest MIDI note. */
   frameStarts: Readonly<Record<StaffClef, readonly number[]>>;
+  /** Optional key-specific candidate 5-finger frames (used by Level 7). */
+  keyFrameStarts?: Readonly<Partial<Record<KeySignature, Readonly<Record<StaffClef, readonly number[]>>>>>;
   /** Landmark pools per staff for `landmark_jumps` mode. */
   landmarkPools: Readonly<Record<StaffClef, readonly number[]>>;
   /** Landmarks shown to the user as anchors of the level (display only). */
