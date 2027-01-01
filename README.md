@@ -164,3 +164,27 @@ export interface InputProvider {
 
 - **Không tự đoán khi mơ hồ:** Nếu bất kỳ yêu cầu nào chưa rõ ràng, còn thiếu trường hợp biên (edge case), hoặc có nhiều phương án thiết kế cần cân nhắc, **phải dừng lại, nêu rõ lý do cần làm rõ (justify) và hỏi lại người dùng trước khi code**.
 - **Làm theo từng chặng:** Hoàn thành và xác nhận xong từng chặng rồi mới chuyển sang chặng kế tiếp.
+
+---
+
+## 10. Cách chạy, build & test
+
+```bash
+# Cài đặt dependencies
+npm install
+
+# Chạy dev trên máy tính (http://localhost:5173)
+npm run dev
+
+# Chạy dev có HTTPS qua mạng LAN để test micro trên iPad / tablet
+npm run dev:https
+
+# Chạy unit test (Vitest)
+npm test
+
+# Kiểm tra TypeScript và build bản production
+npm run build
+
+# Xem thử bản build production
+npm run preview
+```

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, STEPS_PER_EXERCISE, getLevel } from './curriculum';
-import { generateExercise, generateFiveFingerLine, isLevelSupported } from './exerciseGenerator';
-import type { HandFrames, LevelConfig, StaffClef } from './types';
+import { generateExercise, generateFiveFingerLine } from './exerciseGenerator';
+import type { HandFrames, StaffClef } from './types';
 import { frameKeys, isLandmark, whiteIndexOf } from './musicTheory';
 
 /** Small deterministic PRNG (mulberry32) for reproducible tests. */
@@ -23,8 +23,6 @@ function notesOf(levelId: string, seed: number, clef: StaffClef | 'random' = 'tr
   const notes = generated.exercise.steps.map((s) => (staff === 'treble' ? s.trebleMidi[0] : s.bassMidi[0]) as number);
   return { generated, notes, staff };
 }
-
-const SINGLE_STAFF_LEVELS: LevelConfig[] = LEVELS.filter(isLevelSupported);
 
 describe('generateFiveFingerLine', () => {
   it('never leaves the frame, starts on a landmark and respects the repeat rule', () => {
@@ -58,10 +56,11 @@ describe('generateFiveFingerLine', () => {
   });
 });
 
-describe('generateExercise (single staff levels)', () => {
-  it.each(SINGLE_STAFF_LEVELS.map((l) => l.id))('%s produces 16 valid steps with correct initial statuses', (id) => {
-    for (let seed = 1; seed <= 50; seed++) {
-      const { generated } = notesOf(id, seed, 'random');
+describe('generateExercise (all 6 levels)', () => {
+  it.each(LEVELS.map((l) => l.id))('%s produces 16 valid steps with correct initial statuses', (id) => {
+    const level = getLevel(id);
+    for (let seed = 1; seed <= 40; seed++) {
+      const generated = generateExercise(level, { rng: seededRng(seed), clefChoice: 'random' });
       const { steps } = generated.exercise;
       expect(steps).toHaveLength(STEPS_PER_EXERCISE);
       expect(steps.map((s) => s.status)).toEqual([
@@ -77,6 +76,39 @@ describe('generateExercise (single staff levels)', () => {
       });
       expect(steps[0]?.isLandmark).toBe(true);
       expect(generated.exercise.attemptCount).toBe(1);
+    }
+  });
+
+  it('level 1 alternates treble {C4,G4,C5} and bass {C3,F3,C4} by measure with only landmarks', () => {
+    const level = getLevel('level-1');
+    for (let seed = 1; seed <= 80; seed++) {
+      const { exercise } = generateExercise(level, { rng: seededRng(seed) });
+      expect(exercise.clefMode).toBe('grand_alternating');
+
+      const trebleNotes: number[] = [];
+      const bassNotes: number[] = [];
+      exercise.steps.forEach((step, idx) => {
+        expect(step.isLandmark).toBe(true);
+        const measure = Math.floor(idx / 4);
+        if (measure % 2 === 0) {
+          expect(step.trebleMidi).toHaveLength(1);
+          expect(step.bassMidi).toHaveLength(0);
+          expect([60, 67, 72]).toContain(step.trebleMidi[0]);
+          trebleNotes.push(step.trebleMidi[0] as number);
+        } else {
+          expect(step.bassMidi).toHaveLength(1);
+          expect(step.trebleMidi).toHaveLength(0);
+          expect([48, 53, 60]).toContain(step.bassMidi[0]);
+          bassNotes.push(step.bassMidi[0] as number);
+        }
+      });
+
+      // Neither hand repeats the same note 3 times in a row.
+      for (const line of [trebleNotes, bassNotes]) {
+        for (let i = 2; i < line.length; i++) {
+          expect(line[i] === line[i - 1] && line[i] === line[i - 2]).toBe(false);
+        }
+      }
     }
   });
 
@@ -112,6 +144,45 @@ describe('generateExercise (single staff levels)', () => {
       expect(frame).not.toBe(previous[clef]);
       expect(level.frameStarts[clef]).toContain(frame);
       previous = { ...previous, ...result.frames };
+    }
+  });
+
+  it('level 6 alternates hands by measure with separate 5-finger frames starting on landmarks', () => {
+    const level = getLevel('level-6');
+    const rng = seededRng(99);
+    let previous: HandFrames = {};
+
+    for (let run = 0; run < 60; run++) {
+      const result = generateExercise(level, { rng, previousFrames: previous });
+      expect(result.exercise.clefMode).toBe('grand_alternating');
+      expect(result.frames.treble).toBeDefined();
+      expect(result.frames.bass).toBeDefined();
+      expect(result.frames.treble).not.toBe(previous.treble);
+      expect(result.frames.bass).not.toBe(previous.bass);
+
+      const trebleKeys = frameKeys(result.frames.treble as number);
+      const bassKeys = frameKeys(result.frames.bass as number);
+      const trebleNotes: number[] = [];
+      const bassNotes: number[] = [];
+
+      result.exercise.steps.forEach((step, idx) => {
+        const measure = Math.floor(idx / 4);
+        if (measure % 2 === 0) {
+          expect(step.trebleMidi).toHaveLength(1);
+          expect(step.bassMidi).toHaveLength(0);
+          expect(trebleKeys).toContain(step.trebleMidi[0]);
+          trebleNotes.push(step.trebleMidi[0] as number);
+        } else {
+          expect(step.bassMidi).toHaveLength(1);
+          expect(step.trebleMidi).toHaveLength(0);
+          expect(bassKeys).toContain(step.bassMidi[0]);
+          bassNotes.push(step.bassMidi[0] as number);
+        }
+      });
+
+      expect(isLandmark(trebleNotes[0] as number)).toBe(true);
+      expect(isLandmark(bassNotes[0] as number)).toBe(true);
+      previous = result.frames;
     }
   });
 

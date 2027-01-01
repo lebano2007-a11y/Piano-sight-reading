@@ -16,6 +16,51 @@ import {
 
 const FFT_SIZE = 4096;
 
+export type AudioErrorCode =
+  | 'insecure_context'
+  | 'unsupported'
+  | 'permission_denied'
+  | 'device_not_found'
+  | 'device_busy'
+  | 'device_unavailable'
+  | 'device_disconnected'
+  | 'unknown';
+
+export class AudioInputError extends Error {
+  readonly code: AudioErrorCode;
+
+  constructor(code: AudioErrorCode, message: string) {
+    super(message);
+    this.name = 'AudioInputError';
+    this.code = code;
+  }
+}
+
+export function classifyAudioError(err: unknown): AudioInputError {
+  if (err instanceof AudioInputError) return err;
+  if (err instanceof DOMException) {
+    switch (err.name) {
+      case 'NotAllowedError':
+      case 'PermissionDeniedError':
+        return new AudioInputError('permission_denied', err.message);
+      case 'NotFoundError':
+      case 'DevicesNotFoundError':
+        return new AudioInputError('device_not_found', err.message);
+      case 'NotReadableError':
+      case 'TrackStartError':
+        return new AudioInputError('device_busy', err.message);
+      case 'OverconstrainedError':
+        return new AudioInputError('device_unavailable', err.message);
+      default:
+        return new AudioInputError('unknown', `${err.name}: ${err.message}`);
+    }
+  }
+  if (err instanceof Error) {
+    return new AudioInputError('unknown', err.message);
+  }
+  return new AudioInputError('unknown', 'Unknown audio error');
+}
+
 export interface AudioInputDevice {
   deviceId: string;
   label: string;
@@ -32,6 +77,7 @@ export interface AudioDebugFrame {
 }
 
 export type DebugListener = (frame: AudioDebugFrame) => void;
+export type AudioErrorListener = (error: AudioInputError) => void;
 
 const IDLE_DEBUG_FRAME: AudioDebugFrame = {
   rms: 0,
@@ -46,6 +92,7 @@ const IDLE_DEBUG_FRAME: AudioDebugFrame = {
 export class PitchAudioInput implements InputProvider {
   private readonly noteEmitter = new NoteEmitter();
   private readonly debugListeners = new Set<DebugListener>();
+  private readonly errorListeners = new Set<AudioErrorListener>();
   private readonly stability = new StabilityBuffer();
   private readonly onset = new OnsetDetector();
   private readonly detector = PitchDetector.forFloat32Array(FFT_SIZE);
@@ -65,6 +112,10 @@ export class PitchAudioInput implements InputProvider {
     if (initialParams) {
       this.setParams(initialParams);
     }
+  }
+
+  static isSecureContextAvailable(): boolean {
+    return typeof window === 'undefined' ? true : window.isSecureContext;
   }
 
   static async listInputDevices(): Promise<AudioInputDevice[]> {
@@ -111,18 +162,46 @@ export class PitchAudioInput implements InputProvider {
     };
   }
 
+  onError(callback: AudioErrorListener): () => void {
+    this.errorListeners.add(callback);
+    return () => {
+      this.errorListeners.delete(callback);
+    };
+  }
+
   private emitDebug(frame: AudioDebugFrame): void {
     for (const listener of this.debugListeners) {
       listener(frame);
     }
   }
 
+  private emitError(error: AudioInputError): void {
+    for (const listener of this.errorListeners) {
+      listener(error);
+    }
+  }
+
+  private readonly handleTrackEnded = (): void => {
+    if (!this.running) return;
+    this.stop();
+    this.emitError(new AudioInputError('device_disconnected', 'Audio input track ended unexpectedly.'));
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (!document.hidden && this.running && this.audioContext?.state === 'suspended') {
+      void this.audioContext.resume();
+    }
+  };
+
   async start(deviceId?: string): Promise<void> {
     this.stop();
     const generation = ++this.startGeneration;
 
+    if (!PitchAudioInput.isSecureContextAvailable()) {
+      throw new AudioInputError('insecure_context', 'Microphone access requires HTTPS or localhost.');
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error('Trình duyệt không hỗ trợ thu âm hoặc trang chưa chạy trên HTTPS / localhost.');
+      throw new AudioInputError('unsupported', 'Browser does not support navigator.mediaDevices.getUserMedia.');
     }
 
     const audioConstraints: MediaTrackConstraints = {
@@ -133,12 +212,16 @@ export class PitchAudioInput implements InputProvider {
       ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
     };
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: audioConstraints,
-      video: false,
-    });
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: false,
+      });
+    } catch (err) {
+      throw classifyAudioError(err);
+    }
 
-    // If stop() or another start() was called while awaiting permission, clean up immediately.
     if (generation !== this.startGeneration) {
       for (const track of stream.getTracks()) {
         track.stop();
@@ -164,6 +247,11 @@ export class PitchAudioInput implements InputProvider {
     analyser.fftSize = FFT_SIZE;
     source.connect(analyser);
 
+    for (const track of stream.getTracks()) {
+      track.addEventListener('ended', this.handleTrackEnded);
+    }
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+
     this.mediaStream = stream;
     this.audioContext = context;
     this.sourceNode = source;
@@ -178,6 +266,7 @@ export class PitchAudioInput implements InputProvider {
   stop(): void {
     this.startGeneration += 1;
     this.running = false;
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
 
     if (this.rafId !== null) {
       window.cancelAnimationFrame(this.rafId);
@@ -190,6 +279,7 @@ export class PitchAudioInput implements InputProvider {
     this.analyser = null;
     if (this.mediaStream) {
       for (const track of this.mediaStream.getTracks()) {
+        track.removeEventListener('ended', this.handleTrackEnded);
         track.stop();
       }
       this.mediaStream = null;

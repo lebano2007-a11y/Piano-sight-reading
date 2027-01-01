@@ -22,11 +22,11 @@ export default function InputSourceToggle({ source, onChange }: InputSourceToggl
           onChange('mock');
           e.currentTarget.blur();
         }}
-        className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+        className={`min-h-[40px] rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
           source === 'mock' ? 'bg-stone-800 text-white' : 'text-stone-700 hover:bg-stone-100'
         }`}
       >
-        Bàn phím máy tính (Mock)
+        Bàn phím (Mock)
       </button>
 
       <button
@@ -37,18 +37,18 @@ export default function InputSourceToggle({ source, onChange }: InputSourceToggl
           onChange('audio');
           e.currentTarget.blur();
         }}
-        className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+        className={`min-h-[40px] rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
           source === 'audio' ? 'bg-blue-600 text-white' : 'text-stone-700 hover:bg-stone-100'
         }`}
       >
-        Micro / Line-in (Real-time)
+        Micro / Line-in
       </button>
 
       <button
         type="button"
         disabled
         title="Sẽ hỗ trợ ở phiên bản v2"
-        className="cursor-not-allowed rounded-md px-3 py-1.5 text-sm font-medium text-stone-400"
+        className="min-h-[40px] cursor-not-allowed rounded-md px-3 py-1.5 text-sm font-medium text-stone-400"
       >
         MIDI (v2)
       </button>

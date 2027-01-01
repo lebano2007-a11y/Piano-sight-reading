@@ -1,6 +1,6 @@
 // Exercise generator: landmark notes + Hannah Smith style 5-finger frames.
 // See README §5 and PLAN.md decisions #1–#7.
-import { LOOK_AHEAD, MAGNITUDE_WEIGHTS, STEPS_PER_EXERCISE } from './curriculum';
+import { BEATS_PER_MEASURE, LOOK_AHEAD, MAGNITUDE_WEIGHTS, STEPS_PER_EXERCISE } from './curriculum';
 import { frameKeys, isLandmark, midiToNoteName, whiteIndexOf, whiteKeyAt } from './musicTheory';
 import type {
   ClefChoice,
@@ -117,6 +117,31 @@ export function generateFiveFingerLine(
   return line;
 }
 
+/**
+ * Generates a landmark-only line for Level 1 (free jumps inside a staff's
+ * landmark pool, never repeating the same note more than twice in a row).
+ */
+export function generateLandmarkLine(pool: readonly number[], length: number, rng: Rng): number[] {
+  if (pool.length === 0) {
+    throw new Error('Landmark pool cannot be empty');
+  }
+  const line: number[] = [];
+  while (line.length < length) {
+    const prev = line[line.length - 1];
+    const repeatedTwice = line.length >= 2 && line[line.length - 2] === prev;
+    const allowed = repeatedTwice ? pool.filter((n) => n !== prev) : pool;
+    line.push(pickRandom(allowed.length > 0 ? allowed : pool, rng));
+  }
+  return line;
+}
+
+function frameRangeText(frameStart: number): string {
+  const keys = frameKeys(frameStart);
+  const low = midiToNoteName(keys[0] as number);
+  const high = midiToNoteName(keys[4] as number);
+  return `${low}–${high}`;
+}
+
 function handPositionText(clef: StaffClef, frameStart: number): string {
   const keys = frameKeys(frameStart);
   const low = midiToNoteName(keys[0] as number);
@@ -155,14 +180,74 @@ function buildSingleStaffSteps(exerciseId: string, clef: StaffClef, line: readon
   }));
 }
 
+/**
+ * Interleaves two 8-note lines by measure (4 beats each):
+ * Measure 0 & 2 -> treble (right hand), Measure 1 & 3 -> bass (left hand).
+ */
+function buildGrandAlternatingSteps(
+  exerciseId: string,
+  trebleLine: readonly number[],
+  bassLine: readonly number[],
+): PracticeStep[] {
+  const steps: PracticeStep[] = [];
+  let trebleCursor = 0;
+  let bassCursor = 0;
+
+  for (let i = 0; i < STEPS_PER_EXERCISE; i++) {
+    const measure = Math.floor(i / BEATS_PER_MEASURE);
+    const isTrebleMeasure = measure % 2 === 0;
+    const midi = isTrebleMeasure ? (trebleLine[trebleCursor++] as number) : (bassLine[bassCursor++] as number);
+
+    steps.push({
+      id: `${exerciseId}-s${i}`,
+      trebleMidi: isTrebleMeasure ? [midi] : [],
+      bassMidi: isTrebleMeasure ? [] : [midi],
+      duration: 'q',
+      isLandmark: isLandmark(midi),
+      status: initialStatusFor(i),
+    });
+  }
+  return steps;
+}
+
 /** Generates a new exercise for the given level. */
 export function generateExercise(level: LevelConfig, options: GenerateOptions = {}): GeneratedExercise {
   const rng = options.rng ?? Math.random;
   const exerciseId = nextExerciseId();
 
   if (level.clefLayout === 'grand_alternating') {
-    // Level 1 and Level 6 are implemented in stage 3 (see PLAN.md).
-    throw new Error(`Level ${level.number} (grand staff) is not implemented yet`);
+    const stepsPerHand = STEPS_PER_EXERCISE / 2;
+
+    if (level.generation === 'landmark_jumps') {
+      // Level 1: free jumps among the 5 landmark notes, alternating by measure.
+      const trebleLine = generateLandmarkLine(level.landmarkPools.treble, stepsPerHand, rng);
+      const bassLine = generateLandmarkLine(level.landmarkPools.bass, stepsPerHand, rng);
+      const exercise: Exercise = {
+        id: exerciseId,
+        levelId: level.id,
+        clefMode: 'grand_alternating',
+        handPositionHint: 'Hai tay luân phiên 5 Nốt mốc: Tay trái (C3, F3, C4) · Tay phải (C4, G4, C5)',
+        steps: buildGrandAlternatingSteps(exerciseId, trebleLine, bassLine),
+        attemptCount: 1,
+      };
+      return { exercise, clef: undefined, frames: {} };
+    }
+
+    // Level 6: each hand gets its own 5-finger frame and continuous random walk.
+    const trebleFrame = chooseFrame(level.frameStarts.treble, options.previousFrames?.treble, rng);
+    const bassFrame = chooseFrame(level.frameStarts.bass, options.previousFrames?.bass, rng);
+    const trebleLine = generateFiveFingerLine(trebleFrame, stepsPerHand, level.allowedMagnitudes, rng);
+    const bassLine = generateFiveFingerLine(bassFrame, stepsPerHand, level.allowedMagnitudes, rng);
+
+    const exercise: Exercise = {
+      id: exerciseId,
+      levelId: level.id,
+      clefMode: 'grand_alternating',
+      handPositionHint: `Tay phải: ${frameRangeText(trebleFrame)} · Tay trái: ${frameRangeText(bassFrame)}`,
+      steps: buildGrandAlternatingSteps(exerciseId, trebleLine, bassLine),
+      attemptCount: 1,
+    };
+    return { exercise, clef: undefined, frames: { treble: trebleFrame, bass: bassFrame } };
   }
 
   const clef = resolveClef(level, options.clefChoice ?? 'treble', rng);
@@ -180,7 +265,7 @@ export function generateExercise(level: LevelConfig, options: GenerateOptions = 
   return { exercise, clef, frames: { [clef]: frameStart } };
 }
 
-/** Whether the generator currently supports a level (used by the UI in stage 1). */
-export function isLevelSupported(level: LevelConfig): boolean {
-  return level.clefLayout !== 'grand_alternating';
+/** All 6 levels are supported from stage 3 onward. */
+export function isLevelSupported(_level: LevelConfig): boolean {
+  return true;
 }
